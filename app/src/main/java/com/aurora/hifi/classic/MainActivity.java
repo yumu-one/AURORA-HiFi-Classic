@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private SeekBar seek, expandedSeek;
     private final Handler handler=new Handler();
     private Runnable ticker;
+    private boolean playerTransition=false;
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -153,8 +154,26 @@ public class MainActivity extends Activity {
     }
 
     private TextView control(String text,View.OnClickListener click){TextView v=label(text,20,TEXT,true);v.setGravity(Gravity.CENTER);v.setOnClickListener(click);return v;}
-    private void expandPlayer(){if(expandedPage!=null){expandedPage.setVisibility(View.VISIBLE);refreshExpandedLyrics();}}
-    private void collapsePlayer(){if(expandedPage!=null)expandedPage.setVisibility(View.GONE);}
+    private void expandPlayer(){
+        if(expandedPage==null||expandedPage.getVisibility()==View.VISIBLE||playerTransition)return;
+        playerTransition=true;
+        refreshExpandedLyrics();
+        expandedPage.setVisibility(View.VISIBLE);
+        expandedPage.setAlpha(0f);
+        expandedPage.setTranslationY(dp(34));
+        expandedPage.setScaleX(0.985f);
+        expandedPage.setScaleY(0.985f);
+        expandedPage.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator())
+            .withEndAction(()->playerTransition=false).start();
+    }
+    private void collapsePlayer(){
+        if(expandedPage==null||expandedPage.getVisibility()!=View.VISIBLE||playerTransition)return;
+        playerTransition=true;
+        expandedPage.animate().alpha(0f).translationY(dp(28)).scaleX(0.99f).scaleY(0.99f)
+            .setDuration(210).setInterpolator(new android.view.animation.AccelerateInterpolator())
+            .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setTranslationY(0f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);playerTransition=false;}).start();
+    }
     @Override public void onBackPressed(){if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){collapsePlayer();return;}super.onBackPressed();}
 
     private void refreshExpandedLyrics(){
@@ -167,12 +186,23 @@ public class MainActivity extends Activity {
         if(lyrics.isEmpty()){TextView empty=label("暂无同步歌词\n导入同名 .lrc 文件或手动载入",13,MUTED,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(30),0,dp(30));expandedLyricColumn.addView(empty);return;}
         for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.CENTER);line.setPadding(dp(8),dp(11),dp(8),dp(11));expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
         int active=currentLyric;currentLyric=-1;updateLyricHighlight(active,false);
+        for(TextView line:expandedLyricViews){line.setAlpha(0f);line.setTranslationY(dp(8));line.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
     }
     private void updateLyricHighlight(int active,boolean scroll){
         if(active==currentLyric&&active>=0&&!scroll)return;
         currentLyric=active;
-        for(int i=0;i<expandedLyricViews.size();i++){TextView v=expandedLyricViews.get(i);boolean selected=i==active;v.setTextColor(selected?TEXT:0xFF8D969F);v.setTextSize(selected?18:14);v.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);}
-        if(scroll&&active>=0&&active<expandedLyricViews.size()){final View target=expandedLyricViews.get(active);lyricScroll.post(()->lyricScroll.smoothScrollTo(0,Math.max(0,target.getTop()-lyricScroll.getHeight()/2+target.getHeight()/2)));}
+        for(int i=0;i<expandedLyricViews.size();i++){
+            TextView v=expandedLyricViews.get(i);boolean selected=i==active;
+            v.animate().cancel();
+            v.setTextColor(selected?TEXT:0xFF8D969F);
+            v.animate().scaleX(selected?1.025f:1f).scaleY(selected?1.025f:1f).alpha(selected?1f:0.78f)
+                .setDuration(190).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            v.setTextSize(selected?18:14);v.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);
+        }
+        if(scroll&&active>=0&&active<expandedLyricViews.size()){
+            final View target=expandedLyricViews.get(active);
+            lyricScroll.post(()->lyricScroll.smoothScrollTo(0,Math.max(0,target.getTop()-lyricScroll.getHeight()/2+target.getHeight()/2)));
+        }
     }
 
     private void applyPalette(){
@@ -190,12 +220,20 @@ public class MainActivity extends Activity {
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
         addSettingRow(panel,english?"Music folders":"音乐文件夹",selectedTrees.size()+" 个已添加",()->showFolderSettings());
-        new android.app.AlertDialog.Builder(this).setView(panel).setNegativeButton(english?"Close":"关闭",null).show();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setView(panel).setNegativeButton(english?"Close":"关闭",null).create();
+        dialog.setOnShowListener(d->{
+            View decor=dialog.getWindow().getDecorView();decor.setAlpha(0f);decor.setTranslationY(dp(12));
+            decor.animate().alpha(1f).translationY(0f).setDuration(190).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            for(int i=0;i<panel.getChildCount();i++){View row=panel.getChildAt(i);row.setAlpha(0f);row.setTranslationY(dp(7));row.animate().alpha(1f).translationY(0f).setStartDelay(i*28L).setDuration(170).start();}
+        });
+        dialog.show();
     }
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(12),dp(11),dp(12),dp(11));
         TextView name=label(title,14,TEXT,true),value=label(detail,11,MUTED,false);value.setPadding(0,dp(4),0,0);row.addView(name);row.addView(value);
-        row.setBackground(shape(0xFF171D23,dp(3),0xFF28313A,1));row.setOnClickListener(v->action.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);panel.addView(row,lp);
+        row.setBackground(shape(0xFF171D23,dp(3),0xFF28313A,1));
+        row.setOnClickListener(v->{v.animate().alpha(0.72f).setDuration(65).withEndAction(()->{v.animate().alpha(1f).setDuration(100).start();action.run();}).start();});
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);panel.addView(row,lp);
     }
     private void showFolderSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),dp(8));TextView note=label("可连续添加多个音乐目录；点击目录即可移除。",11,MUTED,false);note.setPadding(0,0,0,dp(10));box.addView(note);
