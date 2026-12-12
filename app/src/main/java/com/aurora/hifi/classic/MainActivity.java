@@ -234,18 +234,18 @@ public class MainActivity extends Activity {
         LinearLayout controls=new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0,dp(7),0,dp(5));
-        TextView previous=control("Ⅱ◀",v->previousTrack());
+        TextView previous=control("◀◀",v->previousTrack());
         TextView toggle=control("Ⅱ",v->toggle());
         expandedPlay=toggle;
-        TextView next=control("▶Ⅱ",v->nextTrack());
+        TextView next=control("▶▶",v->nextTrack());
         controls.addView(previous,new LinearLayout.LayoutParams(dp(70),dp(48)));
         controls.addView(toggle,new LinearLayout.LayoutParams(dp(88),dp(48)));
         controls.addView(next,new LinearLayout.LayoutParams(dp(70),dp(48)));
         footer.addView(controls);
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER);
-        TextView lyricsTab=label("♫",19,TEXT,true);
-        TextView routeTab=label("⌁",19,TEXT,true);
+        TextView lyricsTab=label("▤",19,TEXT,true);
+        TextView routeTab=label("◉",19,TEXT,true);
         TextView queueTab=label("☷",19,TEXT,true);
         TextView[] tabViews={lyricsTab,routeTab,queueTab};
         for(TextView tab:tabViews){
@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
     private void buildExpandedPlayer(){
         expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
-        View dim=new View(this);dim.setBackgroundColor(0x99000000);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
+        View dim=new View(this);dim.setBackgroundColor(0x66313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(dp(20),dp(8),dp(20),dp(22));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(0,0,0,dp(12));
@@ -289,17 +289,17 @@ public class MainActivity extends Activity {
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
         View coverFade=new View(this);
         coverFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x00000000,0x66000000,BG}));
+            new int[]{0x00000000,0x55343E55,0xE6222C43}));
         FrameLayout.LayoutParams fadeLp=new FrameLayout.LayoutParams(-1,dp(112),Gravity.BOTTOM);
         artworkFrame.addView(coverFade,fadeLp);
         LinearLayout.LayoutParams artworkLp=new LinearLayout.LayoutParams(-1,-2);
         int artworkWidth=getResources().getDisplayMetrics().widthPixels-dp(40);
-        artworkLp.height=Math.min((int)(artworkWidth*0.75f),dp(390));
+        artworkLp.height=Math.min((int)(artworkWidth*1.24f),dp(560));
         artworkLp.gravity=Gravity.CENTER_HORIZONTAL;
         expandedContent.addView(artworkFrame,artworkLp);
-        LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(2),dp(22),dp(2),dp(6));
+        LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(2),dp(17),dp(2),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
-        expandedTitle=label("尚未播放",22,TEXT,true);expandedArtist=label("本地音乐",13,MUTED,false);
+        expandedTitle=label("尚未播放",20,TEXT,true);expandedArtist=label("本地音乐",13,MUTED,false);
         setMarquee(expandedTitle);setMarquee(expandedArtist);
         songMeta.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songMeta.addView(expandedArtist,artistLp);
         songInfo.addView(songMeta,new LinearLayout.LayoutParams(0,-2,1));
