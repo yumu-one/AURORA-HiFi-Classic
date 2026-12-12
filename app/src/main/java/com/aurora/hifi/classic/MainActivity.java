@@ -476,13 +476,13 @@ public class MainActivity extends Activity {
         artworkFrame.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.61f));
         expandedContent.addView(artworkFrame,new LinearLayout.LayoutParams(-1,artworkHeight));
-        LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(2),dp(17),dp(2),dp(6));
+        LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(24),dp(17),dp(24),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
         expandedTitle=label("尚未播放",25,0xFFF4F5F8,true);expandedArtist=label("本地音乐",18,0xFFB8C0CC,false);
         setMarquee(expandedTitle);setMarquee(expandedArtist);
         songMeta.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songMeta.addView(expandedArtist,artistLp);
         songInfo.addView(songMeta,new LinearLayout.LayoutParams(0,-2,1));
-        songInfo.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(42),dp(46)));
+        LinearLayout.LayoutParams favoriteLp=new LinearLayout.LayoutParams(dp(42),dp(46));favoriteLp.rightMargin=dp(8);songInfo.addView(createFavoriteAction(),favoriteLp);
         songInfo.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(42),dp(46)));
         expandedContent.addView(songInfo);
         expandedSeek=createSeek();LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(30));seekLp.topMargin=dp(8);expandedContent.addView(expandedSeek,seekLp);
