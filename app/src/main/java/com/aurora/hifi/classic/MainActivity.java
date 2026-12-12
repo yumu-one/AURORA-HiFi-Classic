@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
 
     private void requestAccess(){
         if(Build.VERSION.SDK_INT>=30 && !Environment.isExternalStorageManager()) status.setText("请授予所有文件访问权限，或选择音乐文件夹");
-        String permission = Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO" : Manifest.permission.READ_EXTERNAL_STORAGE;
+        String permission = Manifest.permission.READ_EXTERNAL_STORAGE;
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{permission},REQ_STORAGE); else scan();
     }
     private void requestAllFilesAccess(){
