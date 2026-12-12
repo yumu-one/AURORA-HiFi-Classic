@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
         status=label(english?"Loading library":"正在读取本地曲库",10,MUTED,false);sectionText.addView(status);
         TextView refresh=label("↻",22,TEXT,false);refresh.setGravity(Gravity.CENTER);refresh.setOnClickListener(v->scan());
         section.addView(sectionText,new LinearLayout.LayoutParams(0,-2,1));section.addView(refresh,new LinearLayout.LayoutParams(dp(40),dp(40)));page.addView(section);
-        list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(0x332D343D));list.setDividerHeight(dp(1));
+        list=new ListView(this);list.setDivider(null);list.setDividerHeight(0);
         list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);list.setBackgroundColor(Color.TRANSPARENT);
         page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(1);bottom.setPadding(dp(2),dp(7),dp(2),dp(2));
