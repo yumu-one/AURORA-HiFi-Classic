@@ -121,6 +121,7 @@ public class MainActivity extends Activity {
         mini.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setGravity(Gravity.CENTER_VERTICAL);meta.setPadding(dp(11),0,dp(8),0);
         now=label("选择一首歌曲",13,TEXT,true);nowArtist=label("本地音乐",10,MUTED,false);
+        setMarquee(now);setMarquee(nowArtist);
         meta.addView(now);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);meta.addView(nowArtist,artistLp);
         mini.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         TextView queueMini=label("☷",19,TEXT,true);queueMini.setGravity(Gravity.CENTER);queueMini.setOnClickListener(v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();expandedPage.post(()->showQueueMode());});
@@ -169,6 +170,37 @@ public class MainActivity extends Activity {
         return s;
     }
 
+
+
+    private TextView createFavoriteAction(){
+        TextView star=label("☆",22,TEXT,true);
+        star.setGravity(Gravity.CENTER);
+        if(index>=0&&index<tracks.size()){
+            String key="favorite_"+Integer.toHexString(tracks.get(index).uri.hashCode());
+            star.setText(getPreferences(0).getBoolean(key,false)?"★":"☆");
+        }
+        star.setOnClickListener(v->{
+            if(index<0||index>=tracks.size())return;
+            String key="favorite_"+Integer.toHexString(tracks.get(index).uri.hashCode());
+            boolean next=!getPreferences(0).getBoolean(key,false);
+            getPreferences(0).edit().putBoolean(key,next).apply();
+            star.setText(next?"★":"☆");
+        });
+        return star;
+    }
+
+    private TextView createMoreAction(){
+        TextView more=label("•••",18,TEXT,true);
+        more.setGravity(Gravity.CENTER);
+        more.setOnClickListener(v->{
+            android.widget.PopupMenu menu=new android.widget.PopupMenu(this,more);
+            menu.getMenu().add("导入当前歌曲歌词").setOnMenuItemClickListener(item->{chooseLrc();return true;});
+            menu.getMenu().add("音频输出信息").setOnMenuItemClickListener(item->{showAudioRouteInfo();return true;});
+            menu.getMenu().add("播放器设置").setOnMenuItemClickListener(item->{showSettings();return true;});
+            menu.show();
+        });
+        return more;
+    }
 
     private LinearLayout buildSharedPlaybackFooter(){
         LinearLayout footer=new LinearLayout(this);
@@ -262,10 +294,15 @@ public class MainActivity extends Activity {
         artworkLp.height=Math.min((int)(artworkWidth*0.75f),dp(390));
         artworkLp.gravity=Gravity.CENTER_HORIZONTAL;
         expandedContent.addView(artworkFrame,artworkLp);
-        LinearLayout songInfo=new LinearLayout(this);songInfo.setOrientation(1);songInfo.setPadding(dp(2),dp(22),dp(2),dp(6));
+        LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(2),dp(22),dp(2),dp(6));
+        LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
         expandedTitle=label("尚未播放",22,TEXT,true);expandedArtist=label("本地音乐",13,MUTED,false);
         setMarquee(expandedTitle);setMarquee(expandedArtist);
-        songInfo.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songInfo.addView(expandedArtist,artistLp);expandedContent.addView(songInfo);
+        songMeta.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songMeta.addView(expandedArtist,artistLp);
+        songInfo.addView(songMeta,new LinearLayout.LayoutParams(0,-2,1));
+        songInfo.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(42),dp(46)));
+        songInfo.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(42),dp(46)));
+        expandedContent.addView(songInfo);
         expandedSeek=createSeek();LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(30));seekLp.topMargin=dp(8);expandedContent.addView(expandedSeek,seekLp);
         LinearLayout details=new LinearLayout(this);details.setGravity(Gravity.CENTER_VERTICAL);
         expandedTime=label("0:00",10,TEXT,true);expandedFormat=label("— · — kHz · — bit · — ch",9,MUTED,true);expandedDuration=label("0:00",10,MUTED,true);
@@ -300,6 +337,8 @@ public class MainActivity extends Activity {
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setPadding(dp(14),0,0,0);meta.setGravity(Gravity.CENTER_VERTICAL);
         TextView miniTitle=label(index>=0?tracks.get(index).title:"尚未播放",14,TEXT,true);TextView miniArtist=label(index>=0?tracks.get(index).artist:"本地音乐",10,MUTED,false);setMarquee(miniTitle);setMarquee(miniArtist);meta.addView(miniTitle);meta.addView(miniArtist);
         top.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
+        top.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
+        top.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
         TextView back=label("‹",27,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
         expandedLyricHint=label("LYRICS",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);expandedContent.addView(expandedLyricHint);
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
@@ -312,7 +351,18 @@ public class MainActivity extends Activity {
     }
     private void showQueueMode(){
         lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(2),dp(14),dp(2),dp(18));
+        LinearLayout compact=new LinearLayout(this);compact.setGravity(Gravity.CENTER_VERTICAL);compact.setPadding(0,dp(10),0,dp(12));
+        ImageView compactCover=new ImageView(this);compactCover.setScaleType(ImageView.ScaleType.CENTER_CROP);compactCover.setImageDrawable(cover.getDrawable());compactCover.setBackground(shape(PANEL2,dp(9),0,0));
+        compact.addView(compactCover,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout compactMeta=new LinearLayout(this);compactMeta.setOrientation(1);compactMeta.setPadding(dp(12),0,dp(6),0);
+        TextView compactTitle=label(index>=0&&index<tracks.size()?tracks.get(index).title:"尚未播放",14,TEXT,true);
+        TextView compactArtist=label(index>=0&&index<tracks.size()?tracks.get(index).artist:"本地音乐",10,MUTED,false);
+        setMarquee(compactTitle);setMarquee(compactArtist);compactMeta.addView(compactTitle);compactMeta.addView(compactArtist);
+        compact.addView(compactMeta,new LinearLayout.LayoutParams(0,-2,1));
+        compact.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
+        compact.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
+        expandedContent.addView(compact);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(2),dp(4),dp(2),dp(12));
         TextView back=label("‹",30,TEXT,false);back.setGravity(Gravity.CENTER);back.setOnClickListener(v->showPlayerMode());
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);heading.setPadding(dp(12),0,0,0);
         heading.addView(label("继续播放",19,TEXT,true));
