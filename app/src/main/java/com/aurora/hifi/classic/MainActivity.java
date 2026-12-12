@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private final List<LrcLine> lyrics=new ArrayList<LrcLine>();
     private final List<TextView> expandedLyricViews=new ArrayList<TextView>();
     private TrackAdapter adapter;
-    private TextView status,now,lyric,time,play,expandedTitle,expandedArtist,expandedTime,expandedPlay,expandedLyricHint;
+    private TextView status,now,nowArtist,lyric,time,play,expandedTitle,expandedArtist,expandedTime,expandedPlay,expandedLyricHint;
     private ImageView cover, expandedCover, backgroundImage, expandedBackground;
     private FrameLayout root, expandedPage;
     private LinearLayout expandedLyricColumn;
@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     private LinearLayout expandedContent, queueColumn;
     private ScrollView expandedScroll;
     private TextView expandedFormat, expandedDuration, queueAction, lyricsAction;
-    private ImageView transitionCover;
+    private MorphCoverView transitionCover;
     private Bitmap currentArtworkBackdrop;
 
     @Override public void onCreate(Bundle b){
@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(9),0,0));
         trackRow.addView(cover,new LinearLayout.LayoutParams(dp(44),dp(44)));
         LinearLayout trackMeta=new LinearLayout(this);trackMeta.setOrientation(1);trackMeta.setGravity(Gravity.CENTER_VERTICAL);trackMeta.setPadding(dp(11),0,dp(8),0);
-        now=label("尚未播放",13,TEXT,true);TextView sub=label("AURORA  ·  LOCAL AUDIO",9,MUTED,false);
+        now=label("尚未播放",13,TEXT,true);nowArtist=label("本地音乐",9,MUTED,false);TextView sub=nowArtist;
         trackMeta.addView(now);LinearLayout.LayoutParams subLp=new LinearLayout.LayoutParams(-1,-2);subLp.topMargin=dp(3);trackMeta.addView(sub,subLp);
         trackRow.addView(trackMeta,new LinearLayout.LayoutParams(0,-2,1));
         TextView queueMini=label("☷",18,MUTED,true);queueMini.setGravity(Gravity.CENTER);queueMini.setOnClickListener(v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();expandedPage.post(()->showQueueMode());});
@@ -243,15 +243,16 @@ public class MainActivity extends Activity {
             try{
                 int[] a=new int[2],b=new int[2];cover.getLocationOnScreen(a);expandedCover.getLocationOnScreen(b);
                 int[] rootPos=new int[2];root.getLocationOnScreen(rootPos);
-                transitionCover=new ImageView(this);transitionCover.setScaleType(ImageView.ScaleType.CENTER_CROP);transitionCover.setImageDrawable(cover.getDrawable());
+                transitionCover=new MorphCoverView(this);transitionCover.setScaleType(ImageView.ScaleType.CENTER_CROP);transitionCover.setImageDrawable(cover.getDrawable());transitionCover.setCornerRadius(dp(9));
                 FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(cover.getWidth(),cover.getHeight());
                 lp.leftMargin=a[0]-rootPos[0];lp.topMargin=a[1]-rootPos[1];root.addView(transitionCover,lp);
                 expandedCover.setAlpha(0f);
                 transitionCover.setPivotX(0);transitionCover.setPivotY(0);
                 float sx=(float)expandedCover.getWidth()/Math.max(1,cover.getWidth()),sy=(float)expandedCover.getHeight()/Math.max(1,cover.getHeight());
                 transitionCover.animate().translationX(b[0]-a[0]).translationY(b[1]-a[1]).scaleX(sx).scaleY(sy)
-                    .setDuration(430).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                    .setDuration(460).setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f))
                     .withEndAction(()->{expandedCover.setAlpha(1f);root.removeView(transitionCover);transitionCover=null;playerTransition=false;}).start();
+                android.animation.ValueAnimator corners=android.animation.ValueAnimator.ofFloat(dp(9),0f);corners.setDuration(460);corners.addUpdateListener(animation->{if(transitionCover!=null)transitionCover.setCornerRadius((Float)animation.getAnimatedValue());});corners.start();
             }catch(Exception e){expandedPage.setAlpha(0f);expandedPage.animate().alpha(1f).setDuration(260).withEndAction(()->playerTransition=false).start();}
         });
     }
@@ -400,6 +401,12 @@ public class MainActivity extends Activity {
         Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);out.setPixels(pix,0,w,0,0,w,h);return out;
     }
 
+    private final class MorphCoverView extends ImageView {
+        private float cornerRadius;
+        MorphCoverView(android.content.Context context){super(context);setClipToOutline(true);setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),cornerRadius);}});}
+        void setCornerRadius(float radius){cornerRadius=radius;if(Build.VERSION.SDK_INT>=21)invalidateOutline();}
+    }
+
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private GradientDrawable shape(int color,int radius,int stroke,int width){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);if(width>0)d.setStroke(width,stroke);return d;}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
@@ -415,7 +422,7 @@ public class MainActivity extends Activity {
     private void scan(){if(!selectedTrees.isEmpty()){scanAllSelectedFolders(new ArrayList<Uri>(selectedTrees));return;}status.setText("正在扫描本地音频…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();Cursor c=null;try{Uri u=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.DURATION};c=getContentResolver().query(u,cols,MediaStore.Audio.Media.IS_MUSIC+" != 0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID));out.add(new Track(id,c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)),c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)),ContentUris.withAppendedId(u,id).toString()));}}catch(Exception ignored){}finally{if(c!=null)c.close();}return out;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("曲库已索引  /  "+tracks.size()+" 首曲目");}}.execute();}
     private void chooseLrc(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_LRC);}catch(Exception e){Toast.makeText(this,"当前系统不支持文件选择器",Toast.LENGTH_SHORT).show();}}
     @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_ALL_FILES){if(Build.VERSION.SDK_INT>=30&&Environment.isExternalStorageManager())scan();else status.setText("尚未授予所有文件访问权限");return;}if(r==REQ_FOLDER&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri tree=data.getData();try{getContentResolver().takePersistableUriPermission(tree,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}boolean exists=false;for(Uri old:selectedTrees)if(old.equals(tree))exists=true;if(!exists)selectedTrees.add(tree);saveMusicFolders();scan();return;}if((r==REQ_LRC||r==REQ_BACKGROUND)&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(r==REQ_BACKGROUND){try{Bitmap source=decodeBackgroundUri(u,2400,3600);if(source!=null)showCropEditor(source);else Toast.makeText(this,"图片格式无法读取，请换一张图片",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"图片读取失败，请检查文件是否可访问",Toast.LENGTH_SHORT).show();}return;}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));lyric.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");currentLyric=-1;refreshExpandedLyrics();}catch(Exception e){lyric.setText("歌词读取失败");}}}
-    private void playTrack(int p){if(tracks.isEmpty()||p<0||p>=tracks.size())return;release();index=p;lyrics.clear();currentLyric=-1;Track t=tracks.get(p);now.setText(t.title);loadCover(t);Uri sidecar=folderLyrics.get(t.uri);if(sidecar==null)sidecar=folderLyrics.get(baseNameFromUri(t.uri));if(sidecar==null)sidecar=folderLyrics.get(baseName(t.title));if(sidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,sidecar)));}catch(Exception ignored){}lyric.setText(lyrics.isEmpty()?"请导入当前歌曲的 .lrc 歌词":"已自动载入同步歌词 · "+lyrics.size()+" 行");refreshExpandedLyrics();loadAudioInfo(t);try{player=new MediaPlayer();player.setDataSource(this,Uri.parse(t.uri));player.setOnPreparedListener(mp->{prepared=true;mp.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");});player.setOnCompletionListener(mp->{if(index+1<tracks.size())playTrack(index+1);else{play.setText("▶");expandedPlay.setText("▶");}});player.setOnErrorListener((mp,w,e)->{now.setText("音频解码或读取失败");release();return true;});player.prepareAsync();}catch(IOException e){now.setText("无法打开音频文件");release();}}
+    private void playTrack(int p){if(tracks.isEmpty()||p<0||p>=tracks.size())return;release();index=p;lyrics.clear();currentLyric=-1;Track t=tracks.get(p);now.setText(t.title);if(nowArtist!=null)nowArtist.setText((t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist)+(t.album==null||t.album.trim().isEmpty()?"":"  ·  "+t.album));loadCover(t);Uri sidecar=folderLyrics.get(t.uri);if(sidecar==null)sidecar=folderLyrics.get(baseNameFromUri(t.uri));if(sidecar==null)sidecar=folderLyrics.get(baseName(t.title));if(sidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,sidecar)));}catch(Exception ignored){}lyric.setText(lyrics.isEmpty()?"请导入当前歌曲的 .lrc 歌词":"已自动载入同步歌词 · "+lyrics.size()+" 行");refreshExpandedLyrics();loadAudioInfo(t);try{player=new MediaPlayer();player.setDataSource(this,Uri.parse(t.uri));player.setOnPreparedListener(mp->{prepared=true;mp.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");});player.setOnCompletionListener(mp->{if(index+1<tracks.size())playTrack(index+1);else{play.setText("▶");expandedPlay.setText("▶");}});player.setOnErrorListener((mp,w,e)->{now.setText("音频解码或读取失败");release();return true;});player.prepareAsync();}catch(IOException e){now.setText("无法打开音频文件");release();}}
     private void loadAudioInfo(final Track track){
         if(expandedFormat!=null)expandedFormat.setText("读取音频信息…");
         new AsyncTask<Void,Void,String>(){
