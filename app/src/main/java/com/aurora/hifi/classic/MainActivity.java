@@ -492,7 +492,9 @@ public class MainActivity extends Activity {
         FrameLayout artworkFrame=new FrameLayout(this);expandedArtworkFrame=artworkFrame;
         expandedCover=new ArtworkFadeImageView();expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
-        expandedCover.setOnTouchListener((view,event)->handleArtworkZoomTouch(event));
+        expandedCover.setOnTouchListener(null);
+        expandedCover.setClickable(false);
+        expandedCover.setFocusable(false);
         expandedHiResBadge=createHiResBadge(true);
         FrameLayout.LayoutParams hiResLp=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.BOTTOM);
         hiResLp.setMargins(0,0,dp(20),dp(26));artworkFrame.addView(expandedHiResBadge,hiResLp);
@@ -506,6 +508,7 @@ public class MainActivity extends Activity {
         expandedTitle=label("尚未播放",25,0xFFF4F5F8,true);expandedArtist=label("本地音乐",18,0xFFB8C0CC,false);
         setMarquee(expandedTitle);setMarquee(expandedArtist);
         songMeta.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songMeta.addView(expandedArtist,artistLp);
+        songMeta.setOnTouchListener((view,event)->handleSongTitlePullTouch(event));
         songInfo.addView(songMeta,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout.LayoutParams favoriteLp=new LinearLayout.LayoutParams(dp(42),dp(46));favoriteLp.rightMargin=dp(8);songInfo.addView(createFavoriteAction(),favoriteLp);
         songInfo.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(42),dp(46)));
@@ -562,7 +565,7 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    private boolean handleArtworkZoomTouch(android.view.MotionEvent event){
+    private boolean handleSongTitlePullTouch(android.view.MotionEvent event){
         switch(event.getActionMasked()){
             case android.view.MotionEvent.ACTION_DOWN:
                 artworkTouchDownY=event.getRawY();artworkDragging=false;return true;
