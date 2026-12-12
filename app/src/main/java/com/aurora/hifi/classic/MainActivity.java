@@ -252,7 +252,15 @@ public class MainActivity extends Activity {
         FrameLayout artworkFrame=new FrameLayout(this);
         expandedCover=new ImageView(this);expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout.LayoutParams artworkLp=new LinearLayout.LayoutParams(-1,-2);artworkLp.height=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(390));artworkLp.gravity=Gravity.CENTER_HORIZONTAL;
+        View coverFade=new View(this);
+        coverFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00000000,0x66000000,BG}));
+        FrameLayout.LayoutParams fadeLp=new FrameLayout.LayoutParams(-1,dp(112),Gravity.BOTTOM);
+        artworkFrame.addView(coverFade,fadeLp);
+        LinearLayout.LayoutParams artworkLp=new LinearLayout.LayoutParams(-1,-2);
+        int artworkWidth=getResources().getDisplayMetrics().widthPixels-dp(40);
+        artworkLp.height=Math.min((int)(artworkWidth*0.75f),dp(390));
+        artworkLp.gravity=Gravity.CENTER_HORIZONTAL;
         expandedContent.addView(artworkFrame,artworkLp);
         LinearLayout songInfo=new LinearLayout(this);songInfo.setOrientation(1);songInfo.setPadding(dp(2),dp(22),dp(2),dp(6));
         expandedTitle=label("尚未播放",22,TEXT,true);expandedArtist=label("本地音乐",13,MUTED,false);
@@ -306,7 +314,8 @@ public class MainActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(2),dp(14),dp(2),dp(18));
         TextView back=label("‹",30,TEXT,false);back.setGravity(Gravity.CENTER);back.setOnClickListener(v->showPlayerMode());
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);heading.setPadding(dp(12),0,0,0);
-        heading.addView(label("PLAY QUEUE",10,MUTED,true));heading.addView(label(tracks.size()+" 首歌曲",19,TEXT,true));
+        heading.addView(label("继续播放",19,TEXT,true));
+        heading.addView(label((index>=0?index+1:0)+" / "+tracks.size(),10,MUTED,true));
         top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=label("•••",18,TEXT,true);close.setGravity(Gravity.CENTER);close.setOnClickListener(v->showSettings());top.addView(close,new LinearLayout.LayoutParams(dp(42),dp(48)));expandedContent.addView(top);
         LinearLayout nowPlaying=new LinearLayout(this);nowPlaying.setGravity(Gravity.CENTER_VERTICAL);nowPlaying.setPadding(dp(13),dp(11),dp(13),dp(11));nowPlaying.setBackground(shape(PANEL,dp(18),0x334A5662,1));
@@ -321,13 +330,19 @@ public class MainActivity extends Activity {
             final int p=i;Track t=tracks.get(i);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(10),dp(10),dp(10));
             if(i==index)row.setBackground(shape(PANEL,dp(15),0x334A5662,1));
-            TextView number=label(i==index?"♫":String.format(Locale.ROOT,"%02d",i+1),11,i==index?ACCENT:MUTED,true);number.setGravity(Gravity.CENTER);
-            row.addView(number,new LinearLayout.LayoutParams(dp(36),dp(42)));
+            ImageView rowArt=new ImageView(this);
+            rowArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            rowArt.setBackground(shape(PANEL2,dp(8),0,0));
+            if(i==index&&cover!=null&&cover.getDrawable()!=null)rowArt.setImageDrawable(cover.getDrawable());
+            else rowArt.setImageResource(android.R.drawable.ic_media_play);
+            row.addView(rowArt,new LinearLayout.LayoutParams(dp(44),dp(44)));
             LinearLayout info=new LinearLayout(this);info.setOrientation(1);info.setGravity(Gravity.CENTER_VERTICAL);
             TextView song=label(t.title==null?"未知曲目":t.title,14,i==index?ACCENT:TEXT,i==index);
             TextView artist=label(t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist,11,MUTED,false);
             info.addView(song);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);info.addView(artist,artistLp);
             row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            TextView drag=label("☰",17,MUTED,true);drag.setGravity(Gravity.CENTER);
+            row.addView(drag,new LinearLayout.LayoutParams(dp(34),dp(44)));
             TextView duration=label(Track.formatTime(t.duration),10,MUTED,true);row.addView(duration);
             row.setOnClickListener(v->{playTrack(p);showPlayerMode();});
             queueColumn.addView(row);
