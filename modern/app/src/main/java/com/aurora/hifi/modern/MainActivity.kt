@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
     private var position by mutableFloatStateOf(0f)
     private var duration by mutableLongStateOf(0L)
     private var message by mutableStateOf("正在读取音乐库…")
+    private var english by mutableStateOf(false)
+    private var palette by mutableIntStateOf(0)
     private var player: MediaPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -61,6 +63,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        english = getPreferences(0).getBoolean("english", false)
+        palette = getPreferences(0).getInt("palette", 0)
         window.statusBarColor = android.graphics.Color.rgb(11, 13, 16)
         window.navigationBarColor = android.graphics.Color.rgb(11, 13, 16)
         setContent {
@@ -191,9 +195,11 @@ private fun AuroraHome(
     tracks: List<AudioTrack>, current: AudioTrack?, playing: Boolean,
     position: Float, duration: Long, message: String, onScan: () -> Unit,
     onPlay: (AudioTrack) -> Unit, onToggle: () -> Unit,
-    onPrevious: () -> Unit, onNext: () -> Unit, onSeek: (Float) -> Unit
+    onPrevious: () -> Unit, onNext: () -> Unit, onSeek: (Float) -> Unit,
+    english: Boolean, palette: Int, onLanguage: (Boolean) -> Unit, onPalette: (Int) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var showSettings by remember { mutableStateOf(false) }
     val filtered = tracks.filter { "${it.title} ${it.artist} ${it.album}".contains(query, true) }
     Scaffold(containerColor = Ink, bottomBar = {
         Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -204,9 +210,9 @@ private fun AuroraHome(
                 enabled = duration > 0)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(position.toLong()) + " / " + formatTime(duration), color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                Text("上一首", Modifier.clickable { onPrevious() }.padding(8.dp), color = Silver, fontSize = 12.sp)
-                Text(if (playing) "暂停" else "播放", Modifier.clickable { onToggle() }.background(Silver, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp), color = Ink, fontWeight = FontWeight.Bold)
-                Text("下一首", Modifier.clickable { onNext() }.padding(8.dp), color = Silver, fontSize = 12.sp)
+                Text(if (english) "PREV" else "上一首", Modifier.clickable { onPrevious() }.padding(8.dp), color = Silver, fontSize = 12.sp)
+                Text(if (playing) { if (english) "PAUSE" else "暂停" } else { if (english) "PLAY" else "播放" }, Modifier.clickable { onToggle() }.background(Silver, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp), color = Ink, fontWeight = FontWeight.Bold)
+                Text(if (english) "NEXT" else "下一首", Modifier.clickable { onNext() }.padding(8.dp), color = Silver, fontSize = 12.sp)
             }
         }
     }) { padding ->
@@ -217,16 +223,16 @@ private fun AuroraHome(
                     Text("A U R O R A", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     Text("REFERENCE AUDIO PLAYER", fontSize = 9.sp, color = Muted, letterSpacing = 1.5.sp)
                 }
-                Text("MODERN", color = Muted, fontSize = 9.sp)
+                TextButton(onClick = { showSettings = true }) { Text(if (english) "SETTINGS" else "设置", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp) }
             }
             Spacer(Modifier.height(28.dp))
-            Text("MUSIC LIBRARY", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
-            Text("${tracks.size} TRACKS", fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (english) "MUSIC LIBRARY" else "音乐库", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+            Text(if (english) "${tracks.size} TRACKS" else "${tracks.size} 首曲目", fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
             Text(message, color = Muted, fontSize = 11.sp)
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                placeholder = { Text("Search title, artist or album", color = Muted) },
+                placeholder = { Text(if (english) "Search title, artist or album" else "搜索曲名、艺术家或专辑", color = Muted) },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Silver, unfocusedBorderColor = Color(0xFF303841),
@@ -234,13 +240,13 @@ private fun AuroraHome(
                 ))
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("LOCAL COLLECTION", Modifier.weight(1f), color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
-                Text("SCAN LIBRARY  ↻", Modifier.clickable { onScan() }.padding(8.dp),
+                Text(if (english) "LOCAL COLLECTION" else "本地曲库", Modifier.weight(1f), color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                Text(if (english) "SCAN LIBRARY  ↻" else "扫描曲库  ↻", Modifier.clickable { onScan() }.padding(8.dp),
                     color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             if (filtered.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (tracks.isEmpty()) "本地曲库为空" else "没有匹配的歌曲", color = Muted)
+                    Text(if (tracks.isEmpty()) { if (english) "No local music found" else "本地曲库为空" } else { if (english) "No matching tracks" else "没有匹配的歌曲" }, color = Muted)
                 }
             } else {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -261,6 +267,24 @@ private fun AuroraHome(
                 }
             }
         }
+    }
+    if (showSettings) {
+        AlertDialog(onDismissRequest = { showSettings = false },
+            title = { Text(if (english) "Language & colors" else "语言与颜色") },
+            text = {
+                Column {
+                    Text(if (english) "LANGUAGE" else "语言", color = Muted)
+                    TextButton(onClick = { onLanguage(false) }) { Text("简体中文") }
+                    TextButton(onClick = { onLanguage(true) }) { Text("English") }
+                    Text(if (english) "COLOR THEME" else "颜色主题", color = Muted)
+                    TextButton(onClick = { onPalette(0) }) { Text("●  Obsidian / Silver") }
+                    TextButton(onClick = { onPalette(1) }) { Text("●  Ocean / Cyan") }
+                    TextButton(onClick = { onPalette(2) }) { Text("●  Burgundy / Rose") }
+                    TextButton(onClick = { onPalette(3) }) { Text("●  Forest / Lime") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSettings = false }) { Text(if (english) "DONE" else "完成") } }
+        )
     }
 }
 
