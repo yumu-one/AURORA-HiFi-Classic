@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
     private SeekBar seek, expandedSeek;
     private final Handler handler=new Handler();
     private Runnable ticker;
-    private boolean playerTransition=false, lyricMode=false, shuffleEnabled=false;
+    private boolean playerTransition=false, lyricMode=false, shuffleEnabled=false, settingsOpen=false;
     private int repeatMode=0;
     private List<Track> preShuffleTracks=null;
     private int expandedSubMode=0;
@@ -835,7 +835,7 @@ public class MainActivity extends Activity {
         expandedFooter.animate().translationY(0f).alpha(1f).setDuration(240)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->showPlayerMode()).start();
     }
-    @Override public void onBackPressed(){if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode==1){revealFooterThenCover();}else if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
+    @Override public void onBackPressed(){if(settingsOpen){closeSettingsPage();return;}if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode==1){revealFooterThenCover();}else if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
 
     private void refreshExpandedLyrics(){
         if(expandedTitle==null)return;
@@ -982,28 +982,58 @@ public class MainActivity extends Activity {
         TEXT=0xFFFFFFFF;MUTED=0xFFFFFFFF;ACCENT=0xFFD9E0E6;
     }
     private void showSettings(){
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(22),dp(8),dp(22),dp(12));panel.setBackgroundColor(palette==-1&&!isSystemDark()?0xFFF2F3F4:0xFF12171C);
-        TextView heading=label(english?"PREFERENCES":"播放器设置",10,ACCENT,true);heading.setPadding(0,dp(8),0,dp(12));panel.addView(heading);
+        if(root==null||settingsOpen)return;
+        settingsOpen=true;
+        LinearLayout page=new LinearLayout(this);
+        page.setOrientation(1);
+        page.setPadding(dp(18),dp(10),dp(18),dp(12));
+        page.setBackgroundColor(BG);
+
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back=label("‹",32,0xFFFFFFFF,false);
+        back.setGravity(Gravity.CENTER);
+        header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView heading=label(english?"PLAYER SETTINGS":"播放器设置",19,0xFFFFFFFF,true);
+        LinearLayout.LayoutParams headingLp=new LinearLayout.LayoutParams(0,-2,1);
+        headingLp.leftMargin=dp(8);
+        header.addView(heading,headingLp);
+        page.addView(header);
+        back.setOnClickListener(v->closeSettingsPage());
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(1);
+        panel.setPadding(dp(4),dp(12),dp(4),dp(18));
+        panel.setBackground(glassPanel());
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
         addSettingRow(panel,"底栏与歌曲信息布局","位置、字号、上下间距可调",()->showMiniLayoutSettings());
         addSettingRow(panel,english?"Music folders":"音乐文件夹",selectedTrees.size()+" 个已添加",()->showFolderSettings());
-        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setView(panel).setNegativeButton(english?"Close":"关闭",null).create();
-        dialog.setOnShowListener(d->{
-            View decor=dialog.getWindow().getDecorView();decor.setAlpha(0f);decor.setTranslationY(dp(12));
-            decor.animate().alpha(1f).translationY(0f).setDuration(190).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            for(int i=0;i<panel.getChildCount();i++){View row=panel.getChildAt(i);row.setAlpha(0f);row.setTranslationY(dp(7));row.animate().alpha(1f).translationY(0f).setStartDelay(i*28L).setDuration(170).start();}
-        });
-        dialog.show();
-        if(dialog.getWindow()!=null){
-            dialog.getWindow().setBackgroundDrawable(shape(palette==-1&&!isSystemDark()?0xFFF1F3F5:0xFF171C22,dp(24),0,0));
-            dialog.getWindow().setLayout(-1,-2);
-            dialog.getWindow().setGravity(Gravity.BOTTOM);
-            android.view.WindowManager.LayoutParams window=dialog.getWindow().getAttributes();
-            window.width=-1;window.height=-2;window.dimAmount=0.48f;dialog.getWindow().setAttributes(window);
-        }
+        scroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1);
+        scrollLp.topMargin=dp(14);
+        page.addView(scroll,scrollLp);
+
+        FrameLayout.LayoutParams pageLp=new FrameLayout.LayoutParams(-1,-1);
+        root.addView(page,pageLp);
+        page.setAlpha(0f);
+        page.setTranslationY(dp(10));
+        page.animate().alpha(1f).translationY(0f).setDuration(220)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        settingsPage=page;
+    }
+    private View settingsPage;
+    private void closeSettingsPage(){
+        if(!settingsOpen||settingsPage==null)return;
+        View closing=settingsPage;
+        settingsOpen=false;
+        settingsPage=null;
+        closing.animate().alpha(0f).translationY(dp(8)).setDuration(170)
+            .withEndAction(()->{if(root!=null)root.removeView(closing);}).start();
     }
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(4),dp(13),dp(4),dp(13));
