@@ -789,12 +789,33 @@ public class MainActivity extends Activity {
         }
     }
 
+    private TextView animateHiResBadge(boolean expanding){
+        if(!currentTrackHiRes||root==null||miniHiResBadge==null||expandedHiResBadge==null)return null;
+        View from=expanding?miniHiResBadge:expandedHiResBadge;
+        View to=expanding?expandedHiResBadge:miniHiResBadge;
+        if(from.getWidth()<=0||from.getHeight()<=0||to.getWidth()<=0||to.getHeight()<=0)return null;
+        int[] p=new int[2],q=new int[2],rp=new int[2];from.getLocationOnScreen(p);to.getLocationOnScreen(q);root.getLocationOnScreen(rp);
+        TextView moving=createHiResBadge(true);
+        moving.setVisibility(View.VISIBLE);
+        moving.measure(View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        int w=Math.max(1,moving.getMeasuredWidth()),h=Math.max(1,moving.getMeasuredHeight());
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(w,h);
+        lp.leftMargin=p[0]-rp[0];lp.topMargin=p[1]-rp[1];root.addView(moving,lp);
+        moving.setPivotX(0f);moving.setPivotY(0f);
+        moving.setScaleX((float)from.getWidth()/w);moving.setScaleY((float)from.getHeight()/h);
+        from.setAlpha(0f);to.setAlpha(0f);
+        moving.animate().translationX(q[0]-p[0]).translationY(q[1]-p[1]).scaleX((float)to.getWidth()/w).scaleY((float)to.getHeight()/h)
+            .setDuration(460).setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f))
+            .withEndAction(()->{root.removeView(moving);from.setAlpha(1f);to.setAlpha(1f);}).start();
+        return moving;
+    }
     private void expandPlayer(){
         if(expandedPage==null||expandedPage.getVisibility()==View.VISIBLE||playerTransition)return;
         playerTransition=true;setImmersivePlayerWindow(true);refreshExpandedLyrics();expandedPage.setVisibility(View.VISIBLE);
         expandedPage.setAlpha(1f);
         cover.post(()->{
             try{
+                if(currentTrackHiRes)animateHiResBadge(true);
                 int[] a=new int[2],b=new int[2];cover.getLocationOnScreen(a);expandedCover.getLocationOnScreen(b);
                 int[] rootPos=new int[2];root.getLocationOnScreen(rootPos);
                 transitionCover=new MorphCoverView(this);transitionCover.setScaleType(ImageView.ScaleType.CENTER_CROP);transitionCover.setImageDrawable(cover.getDrawable());transitionCover.setCornerRadius(dp(9));
@@ -813,6 +834,7 @@ public class MainActivity extends Activity {
     private void collapsePlayer(){
         if(expandedPage==null||expandedPage.getVisibility()!=View.VISIBLE||playerTransition)return;
         playerTransition=true;
+        if(currentTrackHiRes)animateHiResBadge(false);
         expandedPage.animate().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(260)
             .setInterpolator(new android.view.animation.AccelerateInterpolator())
             .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);setImmersivePlayerWindow(false);playerTransition=false;}).start();
