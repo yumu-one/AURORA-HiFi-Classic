@@ -458,6 +458,7 @@ public class MainActivity extends Activity {
     }
 
     private void buildExpandedPlayer(){
+        artworkZoomProgress=0f;
         expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
         View dim=new View(this);dim.setBackgroundColor(0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
@@ -549,7 +550,7 @@ public class MainActivity extends Activity {
                 if(Math.abs(dy)>dp(5))artworkDragging=true;
                 if(artworkDragging){
                     float range=Math.max(1,expandedArtworkMaxHeight-expandedArtworkBaseHeight);
-                    float next=Math.max(0f,Math.min(1f,artworkZoomProgress+(-dy/range)));
+                    float next=Math.max(0f,Math.min(1f,artworkZoomProgress+(dy/range)));
                     artworkTouchDownY=event.getRawY();
                     applyArtworkZoom(next);
                 }
