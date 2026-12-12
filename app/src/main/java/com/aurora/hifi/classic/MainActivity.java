@@ -404,9 +404,9 @@ public class MainActivity extends Activity {
         TextView back=label("‹",27,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
         expandedLyricHint=label("LYRICS",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);expandedContent.addView(expandedLyricHint);
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
-        LinearLayout holder=new LinearLayout(this);holder.setGravity(Gravity.CENTER_VERTICAL);holder.setOrientation(1);holder.setPadding(dp(20),dp(16),dp(20),dp(20));
-        expandedLyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
-        if(expandedLyricColumn.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)expandedLyricColumn.getParent()).removeView(expandedLyricColumn);
+        LinearLayout holder=new LinearLayout(this);holder.setGravity(Gravity.TOP|Gravity.START);holder.setOrientation(1);holder.setPadding(dp(20),dp(16),dp(20),dp(20));
+        // Create the lyric list only on demand; keep every line left-aligned like a reading view.
+        expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.START);
         holder.addView(expandedLyricColumn);expandedScroll.addView(holder);
         expandedContent.addView(expandedScroll,new LinearLayout.LayoutParams(-1,0,1));
         refreshExpandedLyrics();
@@ -593,7 +593,7 @@ public class MainActivity extends Activity {
         if(expandedSubMode!=1||expandedLyricColumn==null)return;
         expandedLyricColumn.removeAllViews();expandedLyricViews.clear();
         if(lyrics.isEmpty()){TextView empty=label("暂无同步歌词\n导入同名 .lrc 文件或手动载入",13,MUTED,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(30),0,dp(30));expandedLyricColumn.addView(empty);return;}
-        for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.CENTER);line.setPadding(dp(8),dp(11),dp(8),dp(11));expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
+        for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);line.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);line.setPadding(dp(8),dp(11),dp(8),dp(11));expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
         int active=currentLyric;currentLyric=-1;updateLyricHighlight(active,false);
         for(TextView line:expandedLyricViews){line.setAlpha(0f);line.setTranslationY(dp(8));line.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
     }
