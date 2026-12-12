@@ -541,6 +541,7 @@ public class MainActivity extends Activity {
         expandedPage.addView(expandedFooter,footerLp);
         applyImmersiveLayoutSettings();
         root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
+        expandedPage.post(this::applyImmersiveLayoutSettings);
         applyAccentToPlayerTree(expandedPage);
     }
 
