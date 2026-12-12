@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private boolean english=false, seeking=false, prepared=false;
     private int palette=0, index=-1, currentLyric=-1, blurAmount=16;
     private final List<Track> tracks=new ArrayList<Track>();
+    private final PlaybackQueue playbackQueue=new PlaybackQueue();
     private final List<LrcLine> lyrics=new ArrayList<LrcLine>();
     private final List<TextView> expandedLyricViews=new ArrayList<TextView>();
     private TrackAdapter adapter;
@@ -75,7 +76,7 @@ public class MainActivity extends Activity {
         buildUi();
         adapter=new TrackAdapter(this,new ArrayList<Track>());
         list.setAdapter(adapter);
-        list.setOnItemClickListener((a,v,p,id)->playTrack(tracks.indexOf(adapter.getItemTrack(p))));
+        list.setOnItemClickListener((a,v,p,id)->startLibraryQueue(tracks.indexOf(adapter.getItemTrack(p))));
         requestAccess();
         startTicker();
     }
@@ -177,13 +178,13 @@ public class MainActivity extends Activity {
     private TextView createFavoriteAction(){
         TextView star=label("☆",22,TEXT,true);
         star.setGravity(Gravity.CENTER);
-        if(index>=0&&index<tracks.size()){
-            String key="favorite_"+Integer.toHexString(tracks.get(index).uri.hashCode());
+        if(index>=0&&index<playbackQueue.size()){
+            String key="favorite_"+Integer.toHexString(playbackQueue.get(index).uri.hashCode());
             star.setText(getPreferences(0).getBoolean(key,false)?"★":"☆");
         }
         star.setOnClickListener(v->{
-            if(index<0||index>=tracks.size())return;
-            String key="favorite_"+Integer.toHexString(tracks.get(index).uri.hashCode());
+            if(index<0||index>=playbackQueue.size())return;
+            String key="favorite_"+Integer.toHexString(playbackQueue.get(index).uri.hashCode());
             boolean next=!getPreferences(0).getBoolean(key,false);
             getPreferences(0).edit().putBoolean(key,next).apply();
             star.setText(next?"★":"☆");
@@ -337,7 +338,7 @@ public class MainActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(12));
         ImageView mini=new ImageView(this);mini.setScaleType(ImageView.ScaleType.CENTER_CROP);mini.setImageDrawable(cover.getDrawable());mini.setBackground(shape(PANEL2,dp(9),0,0));top.addView(mini,new LinearLayout.LayoutParams(dp(44),dp(44)));
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setPadding(dp(14),0,0,0);meta.setGravity(Gravity.CENTER_VERTICAL);
-        TextView miniTitle=label(index>=0?tracks.get(index).title:"尚未播放",14,TEXT,true);TextView miniArtist=label(index>=0?tracks.get(index).artist:"本地音乐",10,MUTED,false);setMarquee(miniTitle);setMarquee(miniArtist);meta.addView(miniTitle);meta.addView(miniArtist);
+        TextView miniTitle=label(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().title:"尚未播放",14,TEXT,true);TextView miniArtist=label(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().artist:"本地音乐",10,MUTED,false);setMarquee(miniTitle);setMarquee(miniArtist);meta.addView(miniTitle);meta.addView(miniArtist);
         top.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         top.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
         top.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
@@ -353,24 +354,15 @@ public class MainActivity extends Activity {
     }
 
     private void toggleShuffle(){
-        if(tracks.size()<2)return;
-        Track current=index>=0&&index<tracks.size()?tracks.get(index):null;
-        if(!shuffleEnabled){
-            preShuffleTracks=new ArrayList<Track>(tracks);
-            Collections.shuffle(tracks);
-            shuffleEnabled=true;
-        }else{
-            if(preShuffleTracks!=null){tracks.clear();tracks.addAll(preShuffleTracks);}
-            shuffleEnabled=false;
-            preShuffleTracks=null;
-        }
-        if(current!=null)index=tracks.indexOf(current);
-        filter(search==null?"":search.getText().toString());
+        if(playbackQueue.size()<2)return;
+        playbackQueue.toggleShuffle();
+        shuffleEnabled=playbackQueue.isShuffleEnabled();
+        index=playbackQueue.getCurrentIndex();
         if(expandedSubMode==2&&expandedPage.getVisibility()==View.VISIBLE)showQueueMode();
     }
 
     private void cycleRepeat(){
-        repeatMode=(repeatMode+1)%3;
+        repeatMode=playbackQueue.cycleRepeatMode();
         String label=repeatMode==0?"循环关闭":(repeatMode==1?"列表循环":"单曲循环");
         Toast.makeText(this,label,Toast.LENGTH_SHORT).show();
         if(expandedSubMode==2&&expandedPage.getVisibility()==View.VISIBLE)showQueueMode();
@@ -382,8 +374,8 @@ public class MainActivity extends Activity {
         ImageView compactCover=new ImageView(this);compactCover.setScaleType(ImageView.ScaleType.CENTER_CROP);compactCover.setImageDrawable(cover.getDrawable());compactCover.setBackground(shape(PANEL2,dp(9),0,0));
         compact.addView(compactCover,new LinearLayout.LayoutParams(dp(44),dp(44)));
         LinearLayout compactMeta=new LinearLayout(this);compactMeta.setOrientation(1);compactMeta.setPadding(dp(12),0,dp(6),0);
-        TextView compactTitle=label(index>=0&&index<tracks.size()?tracks.get(index).title:"尚未播放",14,TEXT,true);
-        TextView compactArtist=label(index>=0&&index<tracks.size()?tracks.get(index).artist:"本地音乐",10,MUTED,false);
+        TextView compactTitle=label(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().title:"尚未播放",14,TEXT,true);
+        TextView compactArtist=label(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().artist:"本地音乐",10,MUTED,false);
         setMarquee(compactTitle);setMarquee(compactArtist);compactMeta.addView(compactTitle);compactMeta.addView(compactArtist);
         compact.addView(compactMeta,new LinearLayout.LayoutParams(0,-2,1));
         compact.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
@@ -393,7 +385,7 @@ public class MainActivity extends Activity {
         TextView back=label("‹",30,TEXT,false);back.setGravity(Gravity.CENTER);back.setOnClickListener(v->showPlayerMode());
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);heading.setPadding(dp(12),0,0,0);
         heading.addView(label("继续播放",19,TEXT,true));
-        heading.addView(label((index>=0?index+1:0)+" / "+tracks.size(),10,MUTED,true));
+        heading.addView(label((index>=0?index+1:0)+" / "+playbackQueue.size(),10,MUTED,true));
         top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView shuffle=label(shuffleEnabled?"⤨":"⤨",19,shuffleEnabled?ACCENT:TEXT,true);shuffle.setGravity(Gravity.CENTER);shuffle.setOnClickListener(v->toggleShuffle());
         TextView repeat=label(repeatMode==2?"↻¹":"↻",19,repeatMode>0?ACCENT:TEXT,true);repeat.setGravity(Gravity.CENTER);repeat.setOnClickListener(v->cycleRepeat());
@@ -403,7 +395,7 @@ public class MainActivity extends Activity {
         ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);art.setImageDrawable(cover.getDrawable());nowPlaying.addView(art,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout currentMeta=new LinearLayout(this);currentMeta.setOrientation(1);currentMeta.setPadding(dp(12),0,0,0);currentMeta.setGravity(Gravity.CENTER_VERTICAL);
         currentMeta.addView(label("NOW PLAYING",9,MUTED,true));
-        currentMeta.addView(label(index>=0&&index<tracks.size()?tracks.get(index).title:"尚未播放",14,TEXT,true));
+        currentMeta.addView(label(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().title:"尚未播放",14,TEXT,true));
         nowPlaying.addView(currentMeta,new LinearLayout.LayoutParams(0,-2,1));expandedContent.addView(nowPlaying);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
         queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setPadding(0,dp(14),0,dp(24));
@@ -412,16 +404,14 @@ public class MainActivity extends Activity {
             if(event.getAction()==android.view.DragEvent.ACTION_DROP){
                 try{
                     int from=Integer.parseInt(event.getClipData().getItemAt(0).getText().toString());
-                    int to=tracks.size()-1;
-                    for(int n=0;n<tracks.size();n++){
+                    int to=playbackQueue.size()-1;
+                    for(int n=0;n<playbackQueue.size();n++){
                         View child=queueColumn.getChildAt(n*2);
                         if(child!=null&&event.getY()<child.getY()+child.getHeight()/2f){to=n;break;}
                     }
-                    if(from>=0&&from<tracks.size()&&to>=0&&to<tracks.size()&&from!=to){
-                        Track current=index>=0&&index<tracks.size()?tracks.get(index):null;
-                        Track moved=tracks.remove(from);tracks.add(to,moved);
-                        if(current!=null)index=tracks.indexOf(current);
-                        filter(search==null?"":search.getText().toString());
+                    if(from>=0&&from<playbackQueue.size()&&to>=0&&to<playbackQueue.size()&&from!=to){
+                        playbackQueue.move(from,to);
+                        index=playbackQueue.getCurrentIndex();
                         showQueueMode();
                     }
                     return true;
@@ -429,8 +419,8 @@ public class MainActivity extends Activity {
             }
             return true;
         });
-        for(int i=0;i<tracks.size();i++){
-            final int p=i;Track t=tracks.get(i);
+        for(int i=0;i<playbackQueue.size();i++){
+            final int p=i;Track t=playbackQueue.get(i);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(10),dp(10),dp(10));
             if(i==index)row.setBackground(shape(PANEL,dp(15),0x334A5662,1));
             ImageView rowArt=new ImageView(this);
@@ -510,8 +500,8 @@ public class MainActivity extends Activity {
 
     private void refreshExpandedLyrics(){
         if(expandedTitle==null)return;
-        expandedTitle.setText(index>=0&&index<tracks.size()?tracks.get(index).title:"尚未播放");
-        expandedArtist.setText(index>=0&&index<tracks.size()&&tracks.get(index).artist!=null?tracks.get(index).artist:"本地音乐");
+        expandedTitle.setText(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().title:"尚未播放");
+        expandedArtist.setText(playbackQueue.getCurrentTrack()!=null&&playbackQueue.getCurrentTrack().artist!=null?playbackQueue.getCurrentTrack().artist:"本地音乐");
         expandedCover.setImageDrawable(cover==null?null:cover.getDrawable());
         if(backgroundUri!=null)expandedBackground.setImageDrawable(backgroundImage==null?null:backgroundImage.getDrawable());else if(currentArtworkBackdrop!=null)expandedBackground.setImageBitmap(currentArtworkBackdrop);
         expandedLyricColumn.removeAllViews();expandedLyricViews.clear();
@@ -668,8 +658,8 @@ public class MainActivity extends Activity {
         try{
             String source=LyricReader.read(this,uri);
             List<LrcLine> parsed=LrcParser.parse(source);
-            if(index>=0&&index<tracks.size()){
-                getPreferences(0).edit().putString(lyricPreferenceKey(tracks.get(index)),source).apply();
+            if(index>=0&&index<playbackQueue.size()){
+                getPreferences(0).edit().putString(lyricPreferenceKey(playbackQueue.get(index)),source).apply();
             }
             lyrics.clear();lyrics.addAll(parsed);currentLyric=-1;
             if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");
@@ -754,13 +744,23 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    private void startLibraryQueue(int p){
+        if(p<0||p>=tracks.size())return;
+        playbackQueue.setQueue(tracks,p);
+        index=playbackQueue.getCurrentIndex();
+        shuffleEnabled=playbackQueue.isShuffleEnabled();
+        repeatMode=playbackQueue.getRepeatMode();
+        playTrack(index);
+    }
+
     private void playTrack(int p){
-        if(tracks.isEmpty()||p<0||p>=tracks.size())return;
+        if(playbackQueue.isEmpty()||p<0||p>=playbackQueue.size())return;
+        playbackQueue.select(p);
         release();
-        index=p;
+        index=playbackQueue.getCurrentIndex();
         lyrics.clear();
         currentLyric=-1;
-        Track t=tracks.get(p);
+        Track t=playbackQueue.get(p);
         now.setText(t.title==null?"未知曲目":t.title);
         if(nowArtist!=null)nowArtist.setText((t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist)+(t.album==null||t.album.trim().isEmpty()?"":"  ·  "+t.album));
         loadCover(t);
@@ -798,9 +798,8 @@ public class MainActivity extends Activity {
             });
             candidate.setOnCompletionListener(mp->{
                 if(player!=mp)return;
-                if(repeatMode==2&&index>=0)playTrack(index);
-                else if(index+1<tracks.size())playTrack(index+1);
-                else if(repeatMode==1&&!tracks.isEmpty())playTrack(0);
+                int next=playbackQueue.getNextIndex();
+                if(next>=0)playTrack(next);
                 else{play.setText("▶");if(expandedPlay!=null)expandedPlay.setText("▶");}
             });
             candidate.setOnErrorListener((mp,w,e)->{
@@ -842,7 +841,7 @@ public class MainActivity extends Activity {
                 return "音频信息不可用";
             }
             protected void onPostExecute(String value){
-                if(index>=0&&index<tracks.size()&&track.uri.equals(tracks.get(index).uri)&&expandedFormat!=null)expandedFormat.setText(value);
+                if(index>=0&&index<playbackQueue.size()&&track.uri.equals(playbackQueue.get(index).uri)&&expandedFormat!=null)expandedFormat.setText(value);
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
@@ -922,7 +921,7 @@ public class MainActivity extends Activity {
                 finally{if(retriever!=null)try{retriever.release();}catch(Throwable ignored){}}
             }
             protected void onPostExecute(Bitmap bmp){
-                if(index<0||index>=tracks.size()||!t.uri.equals(tracks.get(index).uri))return;
+                if(index<0||index>=playbackQueue.size()||!t.uri.equals(playbackQueue.get(index).uri))return;
                 if(bmp==null){
                     if(backgroundUri==null&&expandedBackground!=null){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
                     return;
@@ -942,9 +941,9 @@ public class MainActivity extends Activity {
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
-    private void toggle(){if(player==null){if(!tracks.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();play.setText("▶");expandedPlay.setText("▶");}else{player.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");}}
-    private void previousTrack(){if(!tracks.isEmpty())playTrack(index>0?index-1:0);}
-    private void nextTrack(){if(!tracks.isEmpty())playTrack(index+1<tracks.size()?index+1:0);}
+    private void toggle(){if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();play.setText("▶");expandedPlay.setText("▶");}else{player.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");}}
+    private void previousTrack(){int previous=playbackQueue.getPreviousIndex();if(previous>=0)playTrack(previous);}
+    private void nextTrack(){int next=playbackQueue.getNextIndex();if(next>=0)playTrack(next);}
     private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&player!=null)try{int d=player.getDuration(),p=player.getCurrentPosition();if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
     private void release(){prepared=false;if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}if(play!=null)play.setText("▶");if(expandedPlay!=null)expandedPlay.setText("▶");}
     @Override protected void onDestroy(){handler.removeCallbacks(ticker);release();super.onDestroy();}
