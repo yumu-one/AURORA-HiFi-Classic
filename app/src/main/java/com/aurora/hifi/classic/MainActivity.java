@@ -308,7 +308,7 @@ public class MainActivity extends Activity {
 
     private void stylePlaybackSeekBar(SeekBar s){
         if(s==null)return;
-        // Draw the progress endpoint itself as the glow. There is no oversized thumb.
+        // Plain progress track only: no glow, bloom, or endpoint dot.
         s.setProgressDrawable(new PlaybackProgressDrawable());
         android.graphics.drawable.ColorDrawable invisibleThumb=
             new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
@@ -328,26 +328,16 @@ public class MainActivity extends Activity {
             android.graphics.Rect b=getBounds();
             if(b.isEmpty())return;
             float left=b.left,right=b.right,center=b.exactCenterY();
-            float half=px(2.2f);
+            float half=px(1.6f);
             paint.setShader(null);
+            paint.clearShadowLayer();
             paint.setColor(0x557E9AB8);
             canvas.drawRoundRect(left,center-half,right,center+half,half,half,paint);
-
             float fraction=Math.max(0f,Math.min(1f,getLevel()/10000f));
             float end=left+(right-left)*fraction;
             if(fraction>0f){
-                paint.setColor(0xFFF5F8FC);
+                paint.setColor(0xFFFFFFFF);
                 canvas.drawRoundRect(left,center-half,end,center+half,half,half,paint);
-                // A restrained bloom is attached to the moving end of the filled line.
-                float radius=px(13f);
-                paint.setShader(new android.graphics.RadialGradient(end,center,radius,
-                    new int[]{0x99FFFFFF,0x44FFFFFF,0x12FFFFFF,0x00FFFFFF},
-                    new float[]{0f,0.32f,0.68f,1f},
-                    android.graphics.Shader.TileMode.CLAMP));
-                canvas.drawCircle(end,center,radius,paint);
-                paint.setShader(null);
-                paint.setColor(0xFFF8FAFF);
-                canvas.drawCircle(end,center,px(1.15f),paint);
             }
         }
         @Override protected boolean onLevelChange(int level){invalidateSelf();return true;}
