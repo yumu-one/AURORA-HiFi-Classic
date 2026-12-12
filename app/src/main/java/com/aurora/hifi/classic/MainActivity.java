@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         now=label("尚未播放",14,TEXT,true);TextView sub=label("AURORA  /  LOCAL PLAYER",9,MUTED,true);trackMeta.addView(now);trackMeta.addView(sub);
         trackRow.addView(trackMeta,new LinearLayout.LayoutParams(0,-2,1));
         play=label("▶",18,TEXT,true);play.setGravity(Gravity.CENTER);play.setBackground(shape(0xFFE1E6EB,dp(25),0,0));play.setTextColor(BG);trackRow.addView(play,new LinearLayout.LayoutParams(dp(43),dp(43)));
-        play.setOnClickListener(v->toggle());trackRow.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());trackMeta.setOnClickListener(v->expandPlayer());dock.addView(trackRow);
+        play.setOnClickListener(v->toggle());trackRow.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});trackMeta.setOnClickListener(v->expandPlayer());dock.addView(trackRow);
         seek=createSeek();dock.addView(seek,new LinearLayout.LayoutParams(-1,dp(22)));
         LinearLayout foot=new LinearLayout(this);foot.setGravity(Gravity.CENTER_VERTICAL);
         time=label("0:00  /  0:00",10,MUTED,true);
@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
         View actionDivider=new View(this);actionDivider.setBackgroundColor(0x447F8A96);actions.addView(actionDivider,new LinearLayout.LayoutParams(-1,dp(1)));
         actions.addView(queueAction,new LinearLayout.LayoutParams(-1,-2));expandedContent.addView(actions);
         lyricsAction.setOnClickListener(v->showLyricMode());queueAction.setOnClickListener(v->showQueueMode());
-        expandedScroll=new ScrollView(this);expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
+        expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         LinearLayout lower=new LinearLayout(this);lower.setOrientation(1);lower.setPadding(dp(22),dp(8),dp(22),dp(18));
         expandedLyricHint=label("同步歌词",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);
         expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -274,20 +274,25 @@ public class MainActivity extends Activity {
         if(active==currentLyric&&active>=0&&!scroll)return;
         currentLyric=active;
         for(int i=0;i<expandedLyricViews.size();i++){
-            TextView v=expandedLyricViews.get(i);boolean selected=i==active;
-            v.animate().cancel();
-            v.setTextColor(selected?TEXT:0xFF8D969F);
-            v.animate().scaleX(selected?1.025f:1f).scaleY(selected?1.025f:1f).alpha(selected?1f:0.78f)
-                .setDuration(190).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            v.setTextSize(selected?18:14);v.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);
+            TextView v=expandedLyricViews.get(i);int distance=active<0?3:Math.abs(i-active);
+            v.animate().cancel();boolean selected=distance==0;
+            v.setTextColor(selected?TEXT:0xFF9AA3AC);
+            float scale=selected?1.08f:Math.max(0.92f,1f-distance*0.025f);
+            v.animate().scaleX(scale).scaleY(scale).alpha(selected?1f:Math.max(0.22f,0.72f-distance*0.12f))
+                .setDuration(230).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            v.setTextSize(selected?19:Math.max(11,14-distance));
+            v.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);
+            v.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+            v.getPaint().setMaskFilter(selected?null:new BlurMaskFilter(dp(Math.min(2.4f,0.55f+distance*0.45f)),BlurMaskFilter.Blur.NORMAL));
+            v.invalidate();
         }
-        if(scroll&&active>=0&&active<expandedLyricViews.size()){
+        if(scroll&&active>=0&&active<expandedLyricViews.size()&&lyricScroll!=null){
             final View target=expandedLyricViews.get(active);
             lyricScroll.post(()->lyricScroll.smoothScrollTo(0,Math.max(0,target.getTop()-lyricScroll.getHeight()/2+target.getHeight()/2)));
         }
     }
 
-    private boolean isSystemDark(){
+        private boolean isSystemDark(){
         return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             != android.content.res.Configuration.UI_MODE_NIGHT_NO;
     }
