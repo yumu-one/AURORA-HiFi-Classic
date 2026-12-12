@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
         View g3=new View(this);page.addView(g3,new LinearLayout.LayoutParams(1,dp(12)));
         page.addView(label(english?"TRACKS   /   TITLE — ARTIST":"曲目   /   标题 — 艺术家",9,MUTED,true));
         list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(0x55252B32));list.setDividerHeight(dp(1));list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);list.setBackgroundColor(Color.TRANSPARENT);page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(13),dp(11),dp(13),dp(9));dock.setBackground(shape(palette==-1&&!isSystemDark()?0xF8FFFFFF:0xE815191E,dp(5),palette==-1&&!isSystemDark()?0xFFD5DADF:0x663A424C,1));
+        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(15),dp(12),dp(15),dp(10));dock.setBackground(glassPanel());if(Build.VERSION.SDK_INT>=21){dock.setElevation(dp(12));}
         LinearLayout trackRow=new LinearLayout(this);trackRow.setGravity(Gravity.CENTER_VERTICAL);
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackgroundColor(PANEL2);trackRow.addView(cover,new LinearLayout.LayoutParams(dp(52),dp(52)));
         LinearLayout trackMeta=new LinearLayout(this);trackMeta.setOrientation(1);trackMeta.setPadding(dp(12),0,0,0);
@@ -117,6 +117,16 @@ public class MainActivity extends Activity {
         buildExpandedPlayer();
         setContentView(root);
         applyBackground();
+    }
+
+    private android.graphics.drawable.Drawable glassPanel(){
+        GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            palette==-1&&!isSystemDark()
+                ?new int[]{0xEFFFFFFF,0xDDF1F4F7,0xE6FFFFFF}
+                :new int[]{0xD92B333C,0xD21A2027,0xE61A2027});
+        glass.setCornerRadius(dp(23));
+        glass.setStroke(dp(1),palette==-1&&!isSystemDark()?0xCFFFFFFF:0x66FFFFFF);
+        return glass;
     }
 
     private SeekBar createSeek(){
