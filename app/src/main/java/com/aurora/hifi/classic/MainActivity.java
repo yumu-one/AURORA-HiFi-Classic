@@ -55,7 +55,9 @@ public class MainActivity extends Activity {
     private FrameLayout lyricLayer;
     private LinearLayout expandedFooter, expandedSongInfo;
     private LinearLayout miniPlayerBar, miniSongMeta;
-    private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3, miniBarHeightDp=64, glassStrength=72;
+    private FrameLayout miniCoverFrame;
+    private View glassSettingsPanel;
+    private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3, miniBarHeightDp=64, miniCoverSizeDp=48, glassStrength=72;
     private boolean lyricImmersive=false;
     private Runnable lyricImmersiveTask;
     private Uri backgroundUri;
@@ -177,7 +179,7 @@ public class MainActivity extends Activity {
         miniInfoOffsetDp=getPreferences(0).getInt("mini_info_offset",0);
         miniInfoTextSize=getPreferences(0).getInt("mini_info_size",13);
         miniInfoGapDp=getPreferences(0).getInt("mini_info_gap",3);
-        miniBarHeightDp=getPreferences(0).getInt("mini_bar_height",64);
+        miniBarHeightDp=getPreferences(0).getInt("mini_bar_height",64);miniCoverSizeDp=getPreferences(0).getInt("mini_cover_size",48);
         glassStrength=getPreferences(0).getInt("glass_strength",72);
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
@@ -233,13 +235,13 @@ public class MainActivity extends Activity {
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(1);bottom.setPadding(dp(2),dp(7),dp(2),dp(2));
         miniPlayerBar=new LinearLayout(this);LinearLayout mini=miniPlayerBar;mini.setGravity(Gravity.CENTER_VERTICAL);mini.setPadding(dp(9),dp(8),dp(8),dp(8));mini.setBackground(glassPanel());
         if(Build.VERSION.SDK_INT>=21)mini.setElevation(dp(8));
-        FrameLayout miniCoverFrame=new FrameLayout(this);
+        miniCoverFrame=new FrameLayout(this);
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(11),0,0));
         miniCoverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         miniHiResBadge=createHiResBadge(false);
         FrameLayout.LayoutParams miniBadgeLp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT);
         miniBadgeLp.setMargins(0,0,dp(2),dp(2));miniCoverFrame.addView(miniHiResBadge,miniBadgeLp);
-        mini.addView(miniCoverFrame,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        mini.addView(miniCoverFrame,new LinearLayout.LayoutParams(dp(miniCoverSizeDp),dp(miniCoverSizeDp)));
         miniSongMeta=new LinearLayout(this);LinearLayout meta=miniSongMeta;meta.setOrientation(1);meta.setGravity(Gravity.CENTER_VERTICAL);meta.setPadding(dp(11),0,dp(8),0);
         now=label("选择一首歌曲",13,TEXT,true);nowArtist=label("本地音乐",10,MUTED,false);
         setMarquee(now);setMarquee(nowArtist);
@@ -271,7 +273,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);navLp.topMargin=dp(8);bottom.addView(nav,navLp);
         page.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        buildExpandedPlayer();setContentView(root);applyBackground();
+        buildExpandedPlayer();setContentView(root);applyBackground();root.post(this::refreshGlassBackdrops);
     }
 
     private LinearLayout navItem(String glyph,String text,boolean active){
@@ -1034,12 +1036,13 @@ public class MainActivity extends Activity {
         panel.setOrientation(1);
         panel.setPadding(dp(4),dp(12),dp(4),dp(18));
         panel.setBackground(glassPanel());
+        glassSettingsPanel=panel;
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
         addSettingRow(panel,"底栏与歌曲信息布局","高度、上下位置、字号与间距可调",()->showMiniLayoutSettings());
-        addSettingRow(panel,"模块玻璃模糊强度","当前强度："+glassStrength+" / 100（不影响背景图片）",()->showGlassSettings());
+        addSettingRow(panel,"模块背景高斯模糊","模糊底栏、本地文件、搜索与设置模块后方的背景",()->showGlassSettings());
         addSettingRow(panel,english?"Music folders":"音乐文件夹",selectedTrees.size()+" 个已添加",()->showFolderSettings());
         scroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
         LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1);
@@ -1052,14 +1055,14 @@ public class MainActivity extends Activity {
         page.setTranslationY(dp(10));
         page.animate().alpha(1f).translationY(0f).setDuration(220)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-        settingsPage=page;
+        settingsPage=page;glassSettingsPanel=panel;page.post(this::refreshGlassBackdrops);
     }
     private View settingsPage;
     private void closeSettingsPage(){
         if(!settingsOpen||settingsPage==null)return;
         View closing=settingsPage;
         settingsOpen=false;
-        settingsPage=null;
+        settingsPage=null;glassSettingsPanel=null;
         closing.animate().alpha(0f).translationY(dp(8)).setDuration(170)
             .withEndAction(()->{if(root!=null)root.removeView(closing);}).start();
     }
@@ -1073,26 +1076,75 @@ public class MainActivity extends Activity {
         d.setStroke(dp(1),Color.argb(edge,151,164,177));
         return d;
     }
-    private void applyGlassSettings(){
-        if(miniPlayerBar!=null)miniPlayerBar.setBackground(glassSurface(999));
-        if(glassSource!=null)glassSource.setBackground(glassSurface(18));
-        if(glassSearch!=null)glassSearch.setBackground(glassSurface(24));
-        if(glassNav!=null)glassNav.setBackground(glassSurface(30));
-        if(settingsPage instanceof android.view.ViewGroup){
-            android.view.ViewGroup group=(android.view.ViewGroup)settingsPage;
-            for(int i=0;i<group.getChildCount();i++){
-                View child=group.getChildAt(i);
-                if(child instanceof ScrollView){
-                    View inner=((ScrollView)child).getChildAt(0);
-                    if(inner!=null)inner.setBackground(glassSurface(22));
-                }
-            }
+    private void applyGlassSettings(){ refreshGlassBackdrops(); }
+    private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
+        private final Bitmap bitmap; private final float radius; private final int strength;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        BackdropGlassDrawable(Bitmap b,float r,int v){bitmap=b;radius=dp(r);strength=v;}
+        @Override public void draw(Canvas canvas){
+            Rect b=getBounds();if(b.isEmpty())return;
+            Path path=new Path();path.addRoundRect(new RectF(b),radius,radius,Path.Direction.CW);
+            int save=canvas.save();canvas.clipPath(path);
+            if(bitmap!=null&&!bitmap.isRecycled())canvas.drawBitmap(bitmap,null,b,paint);
+            paint.setShader(null);paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(42+strength*78/100,43,51,61));
+            canvas.drawRoundRect(new RectF(b),radius,radius,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));
+            paint.setColor(Color.argb(75+strength*70/100,170,184,198));
+            canvas.drawRoundRect(new RectF(b.left+dp(.5f),b.top+dp(.5f),b.right-dp(.5f),b.bottom-dp(.5f)),radius,radius,paint);
+            paint.setStyle(Paint.Style.FILL);canvas.restoreToCount(save);
         }
+        @Override public void setAlpha(int a){paint.setAlpha(a);invalidateSelf();}
+        @Override public void setColorFilter(android.graphics.ColorFilter f){paint.setColorFilter(f);invalidateSelf();}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
+    private void refreshGlassBackdrops(){
+        if(root==null)return;
+        root.postDelayed(()->{
+            ArrayList<View> targets=new ArrayList<View>();
+            if(miniPlayerBar!=null&&miniPlayerBar.getWidth()>0)targets.add(miniPlayerBar);
+            if(glassSource!=null&&glassSource.getWidth()>0)targets.add(glassSource);
+            if(glassSearch!=null&&glassSearch.getWidth()>0)targets.add(glassSearch);
+            if(glassNav!=null&&glassNav.getWidth()>0)targets.add(glassNav);
+            if(glassSettingsPanel!=null&&glassSettingsPanel.getWidth()>0&&glassSettingsPanel.isShown())targets.add(glassSettingsPanel);
+            if(targets.isEmpty())return;
+            int[] rp=new int[2];root.getLocationOnScreen(rp);
+            float scale=Math.min(1f,480f/Math.max(1,root.getWidth()));
+            int bw=Math.max(1,(int)(root.getWidth()*scale)),bh=Math.max(1,(int)(root.getHeight()*scale));
+            Bitmap snapshot=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);
+            ArrayList<Integer> old=new ArrayList<Integer>();
+            for(View v:targets){old.add(v.getVisibility());v.setVisibility(View.INVISIBLE);}
+            try{Canvas c=new Canvas(snapshot);c.scale(scale,scale);root.draw(c);}
+            finally{for(int i=0;i<targets.size();i++)targets.get(i).setVisibility(old.get(i));}
+            for(View v:targets){
+                int[] p=new int[2];v.getLocationOnScreen(p);
+                int l=Math.max(0,(int)((p[0]-rp[0])*scale)),t=Math.max(0,(int)((p[1]-rp[1])*scale));
+                int rr=Math.min(bw,(int)(l+v.getWidth()*scale)),bb=Math.min(bh,(int)(t+v.getHeight()*scale));
+                if(rr<=l||bb<=t)continue;
+                Bitmap crop=Bitmap.createBitmap(snapshot,l,t,rr-l,bb-t);
+                Bitmap blurred=blurBackdrop(crop,Math.max(2f,glassStrength*.22f));
+                float rad=v==miniPlayerBar?999f:(v==glassSource?18f:(v==glassSearch?24f:(v==glassNav?30f:22f)));
+                v.setBackground(new BackdropGlassDrawable(blurred,rad,glassStrength));
+            }
+            snapshot.recycle();
+        },100);
+    }
+    private Bitmap blurBackdrop(Bitmap source,float radius){
+        android.renderscript.RenderScript rs=null;
+        try{
+            rs=android.renderscript.RenderScript.create(this);
+            android.renderscript.Allocation input=android.renderscript.Allocation.createFromBitmap(rs,source);
+            android.renderscript.Allocation output=android.renderscript.Allocation.createTyped(rs,input.getType());
+            android.renderscript.ScriptIntrinsicBlur blur=android.renderscript.ScriptIntrinsicBlur.create(rs,android.renderscript.Element.U8_4(rs));
+            blur.setRadius(Math.min(25f,Math.max(1f,radius)));blur.setInput(input);blur.forEach(output);
+            Bitmap result=Bitmap.createBitmap(source.getWidth(),source.getHeight(),Bitmap.Config.ARGB_8888);
+            output.copyTo(result);blur.destroy();input.destroy();output.destroy();rs.destroy();source.recycle();return result;
+        }catch(Throwable e){if(rs!=null)try{rs.destroy();}catch(Throwable ignored){}return source;}
     }
     private void showGlassSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(14),dp(22),dp(8));
         TextView value=label("玻璃效果强度："+glassStrength+" / 100",13,TEXT,true);
-        TextView note=label("仅调整底栏、本地文件、搜索与设置模块的玻璃表面；不改变播放器背景图片的模糊。",11,MUTED,false);
+        TextView note=label("调节模块后方真实背景的高斯模糊强度；不改变播放器背景图片本身。",11,MUTED,false);
         note.setPadding(0,dp(6),0,dp(10));
         SeekBar slider=new SeekBar(this);slider.setMax(100);slider.setProgress(glassStrength);
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
@@ -1130,7 +1182,8 @@ public class MainActivity extends Activity {
     private void showLanguageSettings(){final String[] a={"简体中文","English"};new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
     private void applyMiniLayoutSettings(){
-        if(miniPlayerBar!=null){miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));miniPlayerBar.setMinimumHeight(dp(miniBarHeightDp));int vertical=Math.max(2,(miniBarHeightDp-48)/2);miniPlayerBar.setPadding(dp(9),dp(vertical),dp(8),dp(vertical));}
+        if(miniPlayerBar!=null){miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));miniPlayerBar.setMinimumHeight(dp(miniBarHeightDp));int vertical=Math.max(2,(miniBarHeightDp-miniCoverSizeDp)/2);miniPlayerBar.setPadding(dp(9),dp(vertical),dp(8),dp(vertical));}
+        if(miniCoverFrame!=null){android.view.ViewGroup.LayoutParams cp=miniCoverFrame.getLayoutParams();if(cp!=null){cp.width=dp(miniCoverSizeDp);cp.height=dp(miniCoverSizeDp);miniCoverFrame.setLayoutParams(cp);}}
         if(miniSongMeta!=null)miniSongMeta.setTranslationY(dp(miniInfoOffsetDp));
         if(now!=null)now.setTextSize(miniInfoTextSize);
         if(nowArtist!=null)nowArtist.setTextSize(Math.max(9,miniInfoTextSize-3));
@@ -1142,19 +1195,21 @@ public class MainActivity extends Activity {
     private void showMiniLayoutSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(8),dp(22),dp(8));
         TextView barLabel=label("",12,TEXT,true),infoLabel=label("",12,TEXT,true),sizeLabel=label("",12,TEXT,true),gapLabel=label("",12,TEXT,true);
-        TextView heightLabel=label("",12,TEXT,true);
-        SeekBar bar=new SeekBar(this),info=new SeekBar(this),size=new SeekBar(this),gap=new SeekBar(this),height=new SeekBar(this);
+        TextView heightLabel=label("",12,TEXT,true),coverLabel=label("",12,TEXT,true);
+        SeekBar bar=new SeekBar(this),info=new SeekBar(this),size=new SeekBar(this),gap=new SeekBar(this),height=new SeekBar(this),coverSize=new SeekBar(this);
         bar.setMax(24);bar.setProgress(miniBarOffsetDp+12);
         info.setMax(24);info.setProgress(miniInfoOffsetDp+12);
         size.setMax(6);size.setProgress(miniInfoTextSize-10);
         gap.setMax(10);gap.setProgress(miniInfoGapDp);
         height.setMax(32);height.setProgress(Math.max(0,Math.min(32,miniBarHeightDp-52)));
+        coverSize.setMax(28);coverSize.setProgress(Math.max(0,Math.min(28,miniCoverSizeDp-36)));
         Runnable refresh=()->{
             barLabel.setText("底栏上下位置："+(bar.getProgress()-12)+" dp");
             infoLabel.setText("歌曲信息上下位置："+(info.getProgress()-12)+" dp");
             sizeLabel.setText("歌曲信息字号："+(10+size.getProgress())+" sp");
             gapLabel.setText("歌名与歌手间距："+gap.getProgress()+" dp");
             heightLabel.setText("底栏高度："+(52+height.getProgress())+" dp");
+            coverLabel.setText("底栏封面大小："+(36+coverSize.getProgress())+" dp");
         };
         SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar s){}
@@ -1162,25 +1217,25 @@ public class MainActivity extends Activity {
             public void onProgressChanged(SeekBar s,int p,boolean fromUser){refresh.run();}
         };
         bar.setOnSeekBarChangeListener(listener);info.setOnSeekBarChangeListener(listener);
-        size.setOnSeekBarChangeListener(listener);gap.setOnSeekBarChangeListener(listener);height.setOnSeekBarChangeListener(listener);
+        size.setOnSeekBarChangeListener(listener);gap.setOnSeekBarChangeListener(listener);height.setOnSeekBarChangeListener(listener);coverSize.setOnSeekBarChangeListener(listener);
         box.addView(barLabel);box.addView(bar);box.addView(infoLabel);box.addView(info);
-        box.addView(sizeLabel);box.addView(size);box.addView(gapLabel);box.addView(gap);box.addView(heightLabel);box.addView(height);refresh.run();
+        box.addView(sizeLabel);box.addView(size);box.addView(gapLabel);box.addView(gap);box.addView(heightLabel);box.addView(height);box.addView(coverLabel);box.addView(coverSize);refresh.run();
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("底栏与歌曲信息布局").setView(box)
             .setPositiveButton("应用",null).setNegativeButton("取消",null).setNeutralButton("恢复默认",null).create();
         dialog.setOnShowListener(d->{
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 miniBarOffsetDp=bar.getProgress()-12;miniInfoOffsetDp=info.getProgress()-12;
-                miniInfoTextSize=10+size.getProgress();miniInfoGapDp=gap.getProgress();miniBarHeightDp=52+height.getProgress();
+                miniInfoTextSize=10+size.getProgress();miniInfoGapDp=gap.getProgress();miniBarHeightDp=52+height.getProgress();miniCoverSizeDp=36+coverSize.getProgress();
                 getPreferences(0).edit().putInt("mini_bar_offset",miniBarOffsetDp)
                     .putInt("mini_info_offset",miniInfoOffsetDp).putInt("mini_info_size",miniInfoTextSize)
-                    .putInt("mini_info_gap",miniInfoGapDp).putInt("mini_bar_height",miniBarHeightDp).apply();
+                    .putInt("mini_info_gap",miniInfoGapDp).putInt("mini_bar_height",miniBarHeightDp).putInt("mini_cover_size",miniCoverSizeDp).apply();
                 applyMiniLayoutSettings();dialog.dismiss();
             });
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-                bar.setProgress(12);info.setProgress(12);size.setProgress(3);gap.setProgress(3);height.setProgress(12);refresh.run();
-                miniBarOffsetDp=0;miniInfoOffsetDp=0;miniInfoTextSize=13;miniInfoGapDp=3;miniBarHeightDp=64;
+                bar.setProgress(12);info.setProgress(12);size.setProgress(3);gap.setProgress(3);height.setProgress(12);coverSize.setProgress(12);refresh.run();
+                miniBarOffsetDp=0;miniInfoOffsetDp=0;miniInfoTextSize=13;miniInfoGapDp=3;miniBarHeightDp=64;miniCoverSizeDp=48;
                 getPreferences(0).edit().putInt("mini_bar_offset",0).putInt("mini_info_offset",0)
-                    .putInt("mini_info_size",13).putInt("mini_info_gap",3).putInt("mini_bar_height",64).apply();
+                    .putInt("mini_info_size",13).putInt("mini_info_gap",3).putInt("mini_bar_height",64).putInt("mini_cover_size",48).apply();
                 applyMiniLayoutSettings();
             });
         });
