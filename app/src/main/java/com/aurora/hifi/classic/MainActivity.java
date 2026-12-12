@@ -289,39 +289,52 @@ public class MainActivity extends Activity {
 
     private void stylePlaybackSeekBar(SeekBar s){
         if(s==null)return;
-        android.graphics.drawable.GradientDrawable track=new android.graphics.drawable.GradientDrawable();
-        track.setColor(0x667E9AB8);track.setCornerRadius(dp(4));
-        android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable();
-        fill.setColor(0xFFF1F5FC);fill.setCornerRadius(dp(4));
-        android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
-            track,
-            new android.graphics.drawable.ClipDrawable(fill,Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL)
-        });
-        layers.setId(0,android.R.id.background);layers.setId(1,android.R.id.progress);
-        layers.setLayerInset(0,0,dp(9),0,dp(9));layers.setLayerInset(1,0,dp(9),0,dp(9));
-        s.setProgressDrawable(layers);
-        s.setThumb(new PlaybackSeekThumb());
-        s.setThumbOffset(dp(11));
-        s.setPadding(dp(11),0,dp(11),0);
-        s.setMinimumHeight(dp(26));
+        // Draw the progress endpoint itself as the glow. There is no oversized thumb.
+        s.setProgressDrawable(new PlaybackProgressDrawable());
+        android.graphics.drawable.ColorDrawable invisibleThumb=
+            new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
+        s.setThumb(invisibleThumb);
+        s.setThumbOffset(0);
+        s.setPadding(0,0,0,0);
+        s.setMinimumHeight(dp(24));
         if(Build.VERSION.SDK_INT>=21)s.setSplitTrack(false);
         s.invalidate();
     }
 
-    private final class PlaybackSeekThumb extends android.graphics.drawable.Drawable{
+    private final class PlaybackProgressDrawable extends android.graphics.drawable.Drawable{
         private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final int size=dp(22);
-        public void draw(android.graphics.Canvas canvas){
-            android.graphics.Rect b=getBounds();float cx=b.exactCenterX(),cy=b.exactCenterY();
-            paint.setShader(new android.graphics.RadialGradient(cx,cy,dp(11),new int[]{0x66FFFFFF,0x22FFFFFF,0x00FFFFFF},new float[]{0f,0.48f,1f},android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx,cy,dp(11),paint);paint.setShader(null);
-            paint.setColor(0xFFF7FAFF);canvas.drawCircle(cx,cy,dp(4),paint);
+        private final float density=getResources().getDisplayMetrics().density;
+        private float px(float value){return value*density;}
+        @Override public void draw(android.graphics.Canvas canvas){
+            android.graphics.Rect b=getBounds();
+            if(b.isEmpty())return;
+            float left=b.left,right=b.right,center=b.exactCenterY();
+            float half=px(2.2f);
+            paint.setShader(null);
+            paint.setColor(0x557E9AB8);
+            canvas.drawRoundRect(left,center-half,right,center+half,half,half,paint);
+
+            float fraction=Math.max(0f,Math.min(1f,getLevel()/10000f));
+            float end=left+(right-left)*fraction;
+            if(fraction>0f){
+                paint.setColor(0xFFF5F8FC);
+                canvas.drawRoundRect(left,center-half,end,center+half,half,half,paint);
+                // A restrained bloom is attached to the moving end of the filled line.
+                float radius=px(13f);
+                paint.setShader(new android.graphics.RadialGradient(end,center,radius,
+                    new int[]{0x99FFFFFF,0x44FFFFFF,0x12FFFFFF,0x00FFFFFF},
+                    new float[]{0f,0.32f,0.68f,1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawCircle(end,center,radius,paint);
+                paint.setShader(null);
+                paint.setColor(0xFFF8FAFF);
+                canvas.drawCircle(end,center,px(1.15f),paint);
+            }
         }
-        public void setAlpha(int alpha){paint.setAlpha(alpha);}
-        public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);}
-        public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
-        public int getIntrinsicWidth(){return size;}
-        public int getIntrinsicHeight(){return size;}
+        @Override protected boolean onLevelChange(int level){invalidateSelf();return true;}
+        @Override public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
 
     private SeekBar createSeek(){
