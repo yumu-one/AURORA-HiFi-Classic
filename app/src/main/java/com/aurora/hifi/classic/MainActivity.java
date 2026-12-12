@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         root=new FrameLayout(this);
         backgroundImage=new ImageView(this);backgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(backgroundImage,new FrameLayout.LayoutParams(-1,-1));
-        View scrim=new View(this);scrim.setBackgroundColor(0xB8000000);root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+        View scrim=new View(this);scrim.setBackgroundColor(palette==-1&&!isSystemDark()?0x18FFFFFF:0xB8000000);root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(20),dp(18),dp(20),dp(8));page.setBackgroundColor(Color.TRANSPARENT);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
@@ -93,12 +93,12 @@ public class MainActivity extends Activity {
         titleRow.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView refresh=label("↻",23,ACCENT,false);refresh.setGravity(Gravity.CENTER);refresh.setPadding(dp(13),dp(6),dp(13),dp(6));refresh.setOnClickListener(v->scan());titleRow.addView(refresh);page.addView(titleRow);
         View g2=new View(this);page.addView(g2,new LinearLayout.LayoutParams(1,dp(15)));
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setHint(english?"Search music":"搜索曲名、艺术家或专辑");search.setTextSize(14);search.setPadding(dp(13),0,dp(13),0);search.setBackground(shape(0xA815191E,dp(3),0x55303941,1));page.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setHint(english?"Search music":"搜索曲名、艺术家或专辑");search.setTextSize(14);search.setPadding(dp(13),0,dp(13),0);search.setBackground(shape(palette==-1&&!isSystemDark()?0xFFFFFFFF:0xA815191E,dp(3),palette==-1&&!isSystemDark()?0xFFD5DADF:0x55303941,1));page.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter(s.toString());}public void afterTextChanged(android.text.Editable e){}});
         View g3=new View(this);page.addView(g3,new LinearLayout.LayoutParams(1,dp(12)));
         page.addView(label(english?"TRACKS   /   TITLE — ARTIST":"曲目   /   标题 — 艺术家",9,MUTED,true));
         list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(0x55252B32));list.setDividerHeight(dp(1));list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);list.setBackgroundColor(Color.TRANSPARENT);page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(13),dp(11),dp(13),dp(9));dock.setBackground(shape(0xE815191E,dp(5),0x663A424C,1));
+        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(13),dp(11),dp(13),dp(9));dock.setBackground(shape(palette==-1&&!isSystemDark()?0xF8FFFFFF:0xE815191E,dp(5),palette==-1&&!isSystemDark()?0xFFD5DADF:0x663A424C,1));
         LinearLayout trackRow=new LinearLayout(this);trackRow.setGravity(Gravity.CENTER_VERTICAL);
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackgroundColor(PANEL2);trackRow.addView(cover,new LinearLayout.LayoutParams(dp(52),dp(52)));
         LinearLayout trackMeta=new LinearLayout(this);trackMeta.setOrientation(1);trackMeta.setPadding(dp(12),0,0,0);
@@ -127,9 +127,9 @@ public class MainActivity extends Activity {
     }
 
     private void buildExpandedPlayer(){
-        expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(Color.TRANSPARENT);
+        expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
-        View shade=new View(this);shade.setBackgroundColor(0xD9000000);expandedPage.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+        View shade=new View(this);shade.setBackgroundColor(palette==-1&&!isSystemDark()?0x28FFFFFF:0xD9000000);expandedPage.addView(shade,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(24),dp(20),dp(24),dp(20));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         TextView collapse=label("⌄",32,TEXT,false);collapse.setGravity(Gravity.CENTER);collapse.setOnClickListener(v->collapsePlayer());
