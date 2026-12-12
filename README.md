@@ -3,7 +3,7 @@
 Local Hi-Fi music player for Android 4.4+ (API 19+).
 
 ## Current Classic build
-Version 0.8.0 — fluid player transitions, animated lyrics and settings.
+Version 0.9.0 — reliable image cropping and system theme support.
 - Tap the compact playback deck to open a full-screen player; use the down control or Back to collapse.
 - Full synchronized LRC lyrics with active-line emphasis and automatic scrolling.
 - Select a local image as the player background; the image URI and blur setting persist across launches.
@@ -25,3 +25,10 @@ GitHub Actions builds a debug APK on pushes to main/master and manual workflow d
 - Active lyric emphasis animates scale and opacity; the lyric list fades/slides in and smoothly scrolls to the active line.
 - Settings panel and setting rows use short staggered entrance and press feedback animations.
 - Motion is implemented with platform ViewPropertyAnimator APIs; no AndroidX dependency or newer-only animation API is required.
+
+
+## Version 0.9.0
+- Fixes loading and reopening cropped background images by handling both `content://` and app-private `file://` URIs.
+- Adds bounded image decoding to avoid oversized bitmap allocation and clearer image-read errors.
+- Default color profile follows the device light/dark appearance; the four manual color profiles remain selectable.
+- Applies a restrained product-specific design review inspired by the Unslop project, without adding runtime dependencies.
