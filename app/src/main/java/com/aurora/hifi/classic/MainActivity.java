@@ -40,8 +40,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
         buildUi();
         adapter=new TrackAdapter(this,new ArrayList<Track>());
         list.setAdapter(adapter);
@@ -55,7 +54,7 @@ public class MainActivity extends Activity {
         page.setPadding(dp(20),dp(18),dp(20),dp(8));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setOrientation(0);
         LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
-        TextView logo=label("A U R O R A",22,TEXT,true);logo.setLetterSpacing(0.12f);
+        TextView logo=label("A U R O R A",22,TEXT,true);if(Build.VERSION.SDK_INT>=21)logo.setLetterSpacing(0.12f);
         TextView edition=label("REFERENCE AUDIO PLAYER  /  CLASSIC",9,MUTED,true);
         brand.addView(logo);brand.addView(edition);
         TextView mark=label("01  /  LOCAL",10,ACCENT,true);mark.setGravity(Gravity.CENTER);
@@ -89,7 +88,7 @@ public class MainActivity extends Activity {
         trackRow.addView(trackMeta,new LinearLayout.LayoutParams(0,-2,1));
         play=label("▶",19,TEXT,true);play.setGravity(Gravity.CENTER);play.setBackground(shape(0xFFE1E6EB,dp(24),0,0));play.setTextColor(BG);trackRow.addView(play,new LinearLayout.LayoutParams(dp(46),dp(46)));
         play.setOnClickListener(v->toggle());dock.addView(trackRow);
-        seek=new SeekBar(this);seek.setMax(1000);seek.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3B444E));
+        seek=new SeekBar(this);seek.setMax(1000);if(Build.VERSION.SDK_INT>=21){seek.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3B444E));}
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){seeking=true;}public void onStopTrackingTouch(SeekBar b){if(prepared&&player!=null)player.seekTo((int)(player.getDuration()*b.getProgress()/1000f));seeking=false;}public void onProgressChanged(SeekBar b,int p,boolean f){}});
         dock.addView(seek,new LinearLayout.LayoutParams(-1,dp(24)));
         LinearLayout foot=new LinearLayout(this);foot.setGravity(Gravity.CENTER_VERTICAL);
