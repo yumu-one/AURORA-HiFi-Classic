@@ -509,8 +509,9 @@ public class MainActivity extends Activity {
         if(expandedFormat!=null)expandedFormat.setText("读取音频信息…");
         new AsyncTask<Void,Void,String>(){
             protected String doInBackground(Void...v){
-                MediaExtractor extractor=new MediaExtractor();
+                MediaExtractor extractor=null;
                 try{
+                    extractor=new MediaExtractor();
                     extractor.setDataSource(MainActivity.this,Uri.parse(track.uri),null);
                     for(int i=0;i<extractor.getTrackCount();i++){
                         MediaFormat f=extractor.getTrackFormat(i);
@@ -519,40 +520,64 @@ public class MainActivity extends Activity {
                             int rate=f.containsKey(MediaFormat.KEY_SAMPLE_RATE)?f.getInteger(MediaFormat.KEY_SAMPLE_RATE):0;
                             int channels=f.containsKey(MediaFormat.KEY_CHANNEL_COUNT)?f.getInteger(MediaFormat.KEY_CHANNEL_COUNT):0;
                             int bits=f.containsKey("bits-per-sample")?f.getInteger("bits-per-sample"):0;
-                            String name=track.title==null?"":track.title;
                             String ext="音频";
-                            try{String path=Uri.parse(track.uri).getLastPathSegment();int dot=path.lastIndexOf('.');if(dot>=0)ext=path.substring(dot+1).toUpperCase(Locale.ROOT);}catch(Exception ignored){}
+                            try{String path=Uri.parse(track.uri).getLastPathSegment();if(path!=null){int dot=path.lastIndexOf('.');if(dot>=0)ext=path.substring(dot+1).toUpperCase(Locale.ROOT);}}catch(Exception ignored){}
                             return ext+" / "+(rate>0?(rate/1000f)+"kHz":"—kHz")+" / "+(bits>0?bits:"—")+"bits / "+(channels>0?channels:"—")+"ch";
                         }
                     }
-                }catch(Exception ignored){}finally{try{extractor.release();}catch(Exception ignored){}}
+                }catch(Throwable ignored){}finally{if(extractor!=null)try{extractor.release();}catch(Throwable ignored){}}
                 return "音频信息不可用";
             }
-            protected void onPostExecute(String value){if(expandedFormat!=null)expandedFormat.setText(value);}
-        }.execute();
+            protected void onPostExecute(String value){
+                if(index>=0&&index<tracks.size()&&track.uri.equals(tracks.get(index).uri)&&expandedFormat!=null)expandedFormat.setText(value);
+            }
+        }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
     private String baseNameFromUri(String value){try{return baseName(Uri.parse(value).getLastPathSegment());}catch(Exception e){return "";}}
-    private void loadCover(Track t){
+    private void loadCover(final Track t){
         if(cover==null)return;
-        cover.setImageDrawable(null);expandedCover.setImageDrawable(null);
-        MediaMetadataRetriever m=new MediaMetadataRetriever();
-        try{
-            m.setDataSource(this,Uri.parse(t.uri));byte[] data=m.getEmbeddedPicture();
-            if(data!=null){
-                BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,opts);
-                opts.inSampleSize=1;while(opts.outWidth/opts.inSampleSize>1200||opts.outHeight/opts.inSampleSize>1200)opts.inSampleSize*=2;
-                opts.inJustDecodeBounds=false;Bitmap bmp=BitmapFactory.decodeByteArray(data,0,data.length,opts);
-                if(bmp!=null){
-                    cover.setImageBitmap(bmp);expandedCover.setImageBitmap(bmp);
-                    if(backgroundUri==null){
-                        Bitmap small=Bitmap.createScaledBitmap(bmp,Math.max(1,bmp.getWidth()/8),Math.max(1,bmp.getHeight()/8),true);
-                        currentArtworkBackdrop=boxBlur(small,Math.max(2,blurAmount/2));
-                        if(small!=currentArtworkBackdrop&&!small.isRecycled())small.recycle();
-                        expandedBackground.setImageBitmap(currentArtworkBackdrop);
-                    }
+        cover.setImageDrawable(null);
+        if(expandedCover!=null)expandedCover.setImageDrawable(null);
+        new AsyncTask<Void,Void,Bitmap>(){
+            protected Bitmap doInBackground(Void...v){
+                MediaMetadataRetriever retriever=null;
+                try{
+                    retriever=new MediaMetadataRetriever();
+                    retriever.setDataSource(MainActivity.this,Uri.parse(t.uri));
+                    byte[] data=retriever.getEmbeddedPicture();
+                    if(data==null||data.length==0)return null;
+                    BitmapFactory.Options bounds=new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds=true;
+                    BitmapFactory.decodeByteArray(data,0,data.length,bounds);
+                    if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+                    int sample=1;
+                    while(bounds.outWidth/sample>640||bounds.outHeight/sample>640)sample*=2;
+                    BitmapFactory.Options opts=new BitmapFactory.Options();
+                    opts.inSampleSize=sample;
+                    opts.inPreferredConfig=Bitmap.Config.RGB_565;
+                    return BitmapFactory.decodeByteArray(data,0,data.length,opts);
+                }catch(Throwable ignored){return null;}
+                finally{if(retriever!=null)try{retriever.release();}catch(Throwable ignored){}}
+            }
+            protected void onPostExecute(Bitmap bmp){
+                if(index<0||index>=tracks.size()||!t.uri.equals(tracks.get(index).uri))return;
+                if(bmp==null){
+                    if(backgroundUri==null&&expandedBackground!=null){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
+                    return;
                 }
-            }else if(backgroundUri==null){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
-        }catch(Exception ignored){}finally{try{m.release();}catch(Exception ignored){}}
+                if(cover!=null)cover.setImageBitmap(bmp);
+                if(expandedCover!=null)expandedCover.setImageBitmap(bmp);
+                if(backgroundUri==null&&expandedBackground!=null){
+                    try{
+                        Bitmap small=Bitmap.createScaledBitmap(bmp,Math.max(1,bmp.getWidth()/8),Math.max(1,bmp.getHeight()/8),true);
+                        Bitmap blurred=boxBlur(small,Math.max(1,Math.min(8,blurAmount/2)));
+                        currentArtworkBackdrop=blurred;
+                        expandedBackground.setImageBitmap(blurred);
+                        if(small!=blurred&&!small.isRecycled())small.recycle();
+                    }catch(Throwable ignored){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
+                }
+            }
+        }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
     private void toggle(){if(player==null){if(!tracks.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();play.setText("▶");expandedPlay.setText("▶");}else{player.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");}}
     private void previousTrack(){if(!tracks.isEmpty())playTrack(index>0?index-1:0);}
