@@ -20,7 +20,7 @@ public class LrcParserTest {
     @Test public void combinesSameTimestampTranslations() {
         List<LrcLine> lines=LrcParser.parse("[00:01.20]日本語\n[00:01.20]Nihongo\n[00:01.20]日文");
         assertEquals(1,lines.size());
-        assertEquals("日本語\\nNihongo\\n日文",lines.get(0).text);
+        assertEquals("日本語\nNihongo\n日文",lines.get(0).text);
     }
 
     @Test public void expandsMultipleTimestampsAndFractionDigits() {
