@@ -3,8 +3,12 @@ package com.aurora.hifi.modern
 import android.Manifest
 import android.content.ContentUris
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,7 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,8 +37,26 @@ data class AudioTrack(val id: Long, val title: String, val artist: String, val a
 
 class MainActivity : ComponentActivity() {
     private val tracks = mutableStateListOf<AudioTrack>()
+    private var current by mutableStateOf<AudioTrack?>(null)
+    private var playing by mutableStateOf(false)
+    private var position by mutableFloatStateOf(0f)
+    private var duration by mutableLongStateOf(0L)
+    private var message by mutableStateOf("正在读取音乐库…")
+    private var player: MediaPlayer? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            val p = player
+            if (p != null && playing) {
+                try { position = p.currentPosition.toFloat() }
+                catch (_: Exception) { }
+            }
+            handler.postDelayed(this, 300)
+        }
+    }
+
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scanLibrary()
+        if (granted) scanLibrary() else message = "未获得音乐读取权限，请到系统设置允许访问音频"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,9 +68,17 @@ class MainActivity : ComponentActivity() {
                 background = Ink, surface = Panel, primary = Silver,
                 onBackground = Silver, onSurface = Silver, secondary = Muted
             )) {
-                AuroraHome(tracks = tracks, onScan = ::requestLibraryAccess)
+                AuroraHome(
+                    tracks = tracks, current = current, playing = playing,
+                    position = position, duration = duration, message = message,
+                    onScan = ::requestLibraryAccess, onPlay = ::playTrack,
+                    onToggle = ::togglePlayback, onPrevious = { skip(-1) },
+                    onNext = { skip(1) }, onSeek = ::seekTo
+                )
             }
         }
+        handler.post(ticker)
+        requestLibraryAccess()
     }
 
     private fun requestLibraryAccess() {
@@ -59,42 +89,124 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun scanLibrary() {
+        message = "正在扫描本地音频…"
         val result = mutableListOf<AudioTrack>()
         val base = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val columns = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION)
-        contentResolver.query(base, columns, "${MediaStore.Audio.Media.IS_MUSIC} != 0",
-            null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")?.use { c ->
-            val id = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val title = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-            val artist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-            val album = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val duration = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-            while (c.moveToNext()) {
-                val key = c.getLong(id)
-                result += AudioTrack(key, c.getString(title) ?: "Unknown",
-                    c.getString(artist) ?: "Unknown artist", c.getString(album) ?: "",
-                    c.getLong(duration), ContentUris.withAppendedId(base, key).toString())
+        try {
+            contentResolver.query(base, columns, "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC")?.use { c ->
+                val id = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                val title = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                val artist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                val album = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                val length = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                while (c.moveToNext()) {
+                    val key = c.getLong(id)
+                    result += AudioTrack(key, c.getString(title) ?: "Unknown",
+                        c.getString(artist) ?: "Unknown artist", c.getString(album) ?: "",
+                        c.getLong(length), ContentUris.withAppendedId(base, key).toString())
+                }
             }
+            tracks.clear()
+            tracks.addAll(result)
+            message = if (result.isEmpty()) "没有找到本地音乐，请确认文件已下载到设备" else "已找到 ${result.size} 首歌曲"
+        } catch (e: Exception) {
+            message = "扫描失败：${e.localizedMessage ?: "无法读取媒体库"}"
         }
-        tracks.clear()
-        tracks.addAll(result)
+    }
+
+    private fun playTrack(track: AudioTrack) {
+        releasePlayer()
+        current = track
+        position = 0f
+        duration = 0L
+        playing = false
+        try {
+            val mp = MediaPlayer()
+            player = mp
+            mp.setOnPreparedListener {
+                duration = it.duration.toLong()
+                it.start()
+                playing = true
+            }
+            mp.setOnCompletionListener {
+                playing = false
+                skip(1)
+            }
+            mp.setOnErrorListener { _, _, _ ->
+                playing = false
+                message = "播放失败：文件格式不受系统支持或文件不可读取"
+                releasePlayer()
+                true
+            }
+            mp.setDataSource(this, Uri.parse(track.uri))
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            message = "无法打开音频：${e.localizedMessage ?: "读取失败"}"
+            releasePlayer()
+        }
+    }
+
+    private fun togglePlayback() {
+        val p = player
+        if (p == null) {
+            current?.let(::playTrack) ?: tracks.firstOrNull()?.let(::playTrack)
+            return
+        }
+        try {
+            if (p.isPlaying) { p.pause(); playing = false }
+            else { p.start(); playing = true }
+        } catch (_: Exception) { message = "当前歌曲无法继续播放" }
+    }
+
+    private fun skip(delta: Int) {
+        if (tracks.isEmpty()) return
+        val old = current?.let { t -> tracks.indexOfFirst { it.id == t.id } } ?: -1
+        val next = (old + delta).coerceIn(0, tracks.lastIndex)
+        playTrack(tracks[next])
+    }
+
+    private fun seekTo(value: Float) {
+        val p = player ?: return
+        try { p.seekTo(value.toInt().coerceIn(0, p.duration)) } catch (_: Exception) { }
+    }
+
+    private fun releasePlayer() {
+        try { player?.setOnPreparedListener(null); player?.release() } catch (_: Exception) { }
+        player = null
+        playing = false
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        releasePlayer()
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun AuroraHome(tracks: List<AudioTrack>, onScan: () -> Unit) {
+private fun AuroraHome(
+    tracks: List<AudioTrack>, current: AudioTrack?, playing: Boolean,
+    position: Float, duration: Long, message: String, onScan: () -> Unit,
+    onPlay: (AudioTrack) -> Unit, onToggle: () -> Unit,
+    onPrevious: () -> Unit, onNext: () -> Unit, onSeek: (Float) -> Unit
+) {
     var query by remember { mutableStateOf("") }
-    val trackSnapshot = tracks.toList()
-    val filtered = remember(query, trackSnapshot) {
-        trackSnapshot.filter { "${it.title} ${it.artist} ${it.album}".contains(query, true) }
-    }
+    val filtered = tracks.filter { "${it.title} ${it.artist} ${it.album}".contains(query, true) }
     Scaffold(containerColor = Ink, bottomBar = {
-        NavigationBar(containerColor = Panel, contentColor = Silver) {
-            listOf("LIBRARY", "NOW PLAYING", "AUDIO").forEachIndexed { index, item ->
-                NavigationBarItem(selected = index == 0, onClick = { }, icon = {
-                    Text(listOf("▤", "◉", "≋")[index], fontSize = 18.sp)
-                }, label = { Text(item, fontSize = 9.sp) })
+        Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Text(current?.title ?: "尚未播放", color = Silver, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(current?.artist ?: "AURORA / READY", color = Muted, fontSize = 11.sp, maxLines = 1)
+            Slider(value = if (duration > 0) position.coerceIn(0f, duration.toFloat()) else 0f,
+                onValueChange = onSeek, valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
+                enabled = duration > 0)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatTime(position.toLong()) + " / " + formatTime(duration), color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                Text("上一首", Modifier.clickable { onPrevious() }.padding(8.dp), color = Silver, fontSize = 12.sp)
+                Text(if (playing) "暂停" else "播放", Modifier.clickable { onToggle() }.background(Silver, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp), color = Ink, fontWeight = FontWeight.Bold)
+                Text("下一首", Modifier.clickable { onNext() }.padding(8.dp), color = Silver, fontSize = 12.sp)
             }
         }
     }) { padding ->
@@ -105,11 +217,12 @@ private fun AuroraHome(tracks: List<AudioTrack>, onScan: () -> Unit) {
                     Text("A U R O R A", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     Text("REFERENCE AUDIO PLAYER", fontSize = 9.sp, color = Muted, letterSpacing = 1.5.sp)
                 }
-                Text("CLASSIC / MODERN", color = Muted, fontSize = 9.sp)
+                Text("MODERN", color = Muted, fontSize = 9.sp)
             }
             Spacer(Modifier.height(28.dp))
             Text("MUSIC LIBRARY", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
             Text("${tracks.size} TRACKS", fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+            Text(message, color = Muted, fontSize = 11.sp)
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -117,31 +230,26 @@ private fun AuroraHome(tracks: List<AudioTrack>, onScan: () -> Unit) {
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Silver, unfocusedBorderColor = Color(0xFF303841),
-                    focusedTextColor = Silver, unfocusedTextColor = Silver,
-                    cursorColor = Silver
+                    focusedTextColor = Silver, unfocusedTextColor = Silver, cursorColor = Silver
                 ))
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("LOCAL COLLECTION", Modifier.weight(1f), color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
                 Text("SCAN LIBRARY  ↻", Modifier.clickable { onScan() }.padding(8.dp),
                     color = Silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            if (tracks.isEmpty()) {
+            if (filtered.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("◉", fontSize = 54.sp, color = Muted)
-                        Spacer(Modifier.height(12.dp))
-                        Text("Your library is waiting", color = Silver, fontSize = 16.sp)
-                        Text("Scan local audio files to begin", color = Muted, fontSize = 12.sp)
-                    }
+                    Text(if (tracks.isEmpty()) "本地曲库为空" else "没有匹配的歌曲", color = Muted)
                 }
             } else {
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    items(filtered, key = { it.id }) { track ->
-                        Row(Modifier.fillMaxWidth().clickable { }.padding(vertical = 13.dp),
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    itemsIndexed(filtered, key = { _, t -> t.id }) { _, track ->
+                        Row(Modifier.fillMaxWidth().clickable { onPlay(track) }.padding(vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(42.dp).background(Panel, RoundedCornerShape(9.dp)),
-                                contentAlignment = Alignment.Center) { Text("◉", color = Silver) }
+                            Box(Modifier.size(42.dp).background(Panel, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                                Text(if (current?.id == track.id && playing) "♫" else "◉", color = Silver)
+                            }
                             Column(Modifier.weight(1f).padding(start = 13.dp)) {
                                 Text(track.title, color = Silver, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text("${track.artist}  ·  ${track.album}", color = Muted, fontSize = 10.sp, maxLines = 1)
