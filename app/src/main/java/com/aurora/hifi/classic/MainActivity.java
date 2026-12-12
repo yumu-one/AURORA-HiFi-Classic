@@ -226,12 +226,37 @@ public class MainActivity extends Activity {
     }
     private void showQueueMode(){
         lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(18),dp(20),dp(14));
-        TextView back=label("‹",30,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);
-        TextView title=label("UP NEXT",10,MUTED,true);title.setPadding(dp(14),0,0,0);top.addView(title);expandedContent.addView(top);
-        ScrollView scroll=new ScrollView(this);queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setPadding(dp(20),dp(8),dp(20),dp(20));
-        for(int i=0;i<tracks.size();i++){final int p=i;Track t=tracks.get(i);TextView item=label((i==index?"Ⅱ   ":"")+" "+t.title+"\n      "+(t.artist==null?"未知艺术家":t.artist),14,i==index?ACCENT:TEXT,i==index);item.setPadding(dp(10),dp(12),dp(10),dp(12));item.setOnClickListener(v->{playTrack(p);showPlayerMode();});queueColumn.addView(item);}
-        scroll.addView(queueColumn);expandedContent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(2),dp(14),dp(2),dp(18));
+        TextView back=label("‹",30,TEXT,false);back.setGravity(Gravity.CENTER);back.setOnClickListener(v->showPlayerMode());
+        LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);heading.setPadding(dp(12),0,0,0);
+        heading.addView(label("PLAY QUEUE",10,MUTED,true));heading.addView(label(tracks.size()+" 首歌曲",19,TEXT,true));
+        top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=label("•••",18,TEXT,true);close.setGravity(Gravity.CENTER);close.setOnClickListener(v->showSettings());top.addView(close,new LinearLayout.LayoutParams(dp(42),dp(48)));expandedContent.addView(top);
+        LinearLayout nowPlaying=new LinearLayout(this);nowPlaying.setGravity(Gravity.CENTER_VERTICAL);nowPlaying.setPadding(dp(13),dp(11),dp(13),dp(11));nowPlaying.setBackground(shape(PANEL,dp(18),0x334A5662,1));
+        ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);art.setImageDrawable(cover.getDrawable());nowPlaying.addView(art,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout currentMeta=new LinearLayout(this);currentMeta.setOrientation(1);currentMeta.setPadding(dp(12),0,0,0);currentMeta.setGravity(Gravity.CENTER_VERTICAL);
+        currentMeta.addView(label("NOW PLAYING",9,MUTED,true));
+        currentMeta.addView(label(index>=0&&index<tracks.size()?tracks.get(index).title:"尚未播放",14,TEXT,true));
+        nowPlaying.addView(currentMeta,new LinearLayout.LayoutParams(0,-2,1));expandedContent.addView(nowPlaying);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
+        queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setPadding(0,dp(14),0,dp(24));
+        for(int i=0;i<tracks.size();i++){
+            final int p=i;Track t=tracks.get(i);
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(10),dp(10),dp(10));
+            if(i==index)row.setBackground(shape(PANEL,dp(15),0x334A5662,1));
+            TextView number=label(i==index?"♫":String.format(Locale.ROOT,"%02d",i+1),11,i==index?ACCENT:MUTED,true);number.setGravity(Gravity.CENTER);
+            row.addView(number,new LinearLayout.LayoutParams(dp(36),dp(42)));
+            LinearLayout info=new LinearLayout(this);info.setOrientation(1);info.setGravity(Gravity.CENTER_VERTICAL);
+            TextView song=label(t.title==null?"未知曲目":t.title,14,i==index?ACCENT:TEXT,i==index);
+            TextView artist=label(t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist,11,MUTED,false);
+            info.addView(song);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);info.addView(artist,artistLp);
+            row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            TextView duration=label(Track.formatTime(t.duration),10,MUTED,true);row.addView(duration);
+            row.setOnClickListener(v->{playTrack(p);showPlayerMode();});
+            queueColumn.addView(row);
+            View divider=new View(this);divider.setBackgroundColor(0x223F4852);LinearLayout.LayoutParams divLp=new LinearLayout.LayoutParams(-1,dp(1));divLp.leftMargin=dp(48);queueColumn.addView(divider,divLp);
+        }
+        scroll.addView(queueColumn);LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1);scrollLp.topMargin=dp(8);expandedContent.addView(scroll,scrollLp);
     }
     private void showPlayerMode(){
         lyricMode=false;
