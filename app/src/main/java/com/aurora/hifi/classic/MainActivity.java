@@ -467,6 +467,76 @@ public class MainActivity extends Activity {
     }
     private void chooseLrc(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_LRC);}catch(Exception e){Toast.makeText(this,"当前系统不支持文件选择器",Toast.LENGTH_SHORT).show();}}
     @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_ALL_FILES){if(Build.VERSION.SDK_INT>=30&&Environment.isExternalStorageManager())scan();else status.setText("尚未授予所有文件访问权限");return;}if(r==REQ_FOLDER&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri tree=data.getData();try{getContentResolver().takePersistableUriPermission(tree,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}boolean exists=false;for(Uri old:selectedTrees)if(old.equals(tree))exists=true;if(!exists)selectedTrees.add(tree);saveMusicFolders();scan();return;}if((r==REQ_LRC||r==REQ_BACKGROUND)&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(r==REQ_LRC){importLyrics(u);return;}if(r==REQ_BACKGROUND){try{Bitmap source=decodeBackgroundUri(u,2400,3600);if(source!=null)showCropEditor(source);else Toast.makeText(this,"图片格式无法读取，请换一张图片",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"图片读取失败，请检查文件是否可访问",Toast.LENGTH_SHORT).show();}return;}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");currentLyric=-1;refreshExpandedLyrics();}catch(Exception e){if(expandedLyricHint!=null)expandedLyricHint.setText("歌词读取失败");}}}
+
+    /**
+     * MediaStore 扫描模式下查找音频文件同目录的 .lrc。
+     * SAF 扫描仍优先使用 scanTree 收集到的授权文档 URI。
+     */
+    private Uri findMediaStoreSidecar(Track track){
+        if(track==null||track.uri==null)return null;
+        Cursor audio=null, files=null;
+        try{
+            Uri audioUri=Uri.parse(track.uri);
+            String[] audioCols={MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.RELATIVE_PATH,MediaStore.MediaColumns.DATA};
+            String displayName=null,relativePath=null,dataPath=null;
+            try{
+                audio=getContentResolver().query(audioUri,audioCols,null,null,null);
+                if(audio!=null&&audio.moveToFirst()){
+                    int n=audio.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
+                    int r=audio.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH);
+                    int d=audio.getColumnIndex(MediaStore.MediaColumns.DATA);
+                    if(n>=0)displayName=audio.getString(n);
+                    if(r>=0)relativePath=audio.getString(r);
+                    if(d>=0)dataPath=audio.getString(d);
+                }
+            }finally{if(audio!=null){audio.close();audio=null;}}
+            if(displayName==null){
+                String segment=audioUri.getLastPathSegment();
+                if(segment!=null)displayName=segment;
+            }
+            String base=baseName(displayName);
+            if(base.isEmpty())return null;
+            String lrcName=base+".lrc";
+            Uri filesUri=MediaStore.Files.getContentUri("external");
+            String[] projection={MediaStore.Files.FileColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,MediaStore.MediaColumns.RELATIVE_PATH,
+                MediaStore.MediaColumns.DATA};
+            String selection=MediaStore.MediaColumns.DISPLAY_NAME+"=?";
+            String[] args={lrcName};
+            files=getContentResolver().query(filesUri,projection,selection,args,null);
+            if(files!=null){
+                int idCol=files.getColumnIndex(MediaStore.Files.FileColumns._ID);
+                int nameCol=files.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
+                int relCol=files.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH);
+                int dataCol=files.getColumnIndex(MediaStore.MediaColumns.DATA);
+                while(files.moveToNext()){
+                    String candidate= nameCol>=0?files.getString(nameCol):null;
+                    if(candidate==null||!lrcName.equalsIgnoreCase(candidate))continue;
+                    boolean sameDirectory=false;
+                    if(relativePath!=null&&relCol>=0){
+                        String candidateRel=files.getString(relCol);
+                        sameDirectory=candidateRel!=null&&relativePath.replace('\\\\','/').equalsIgnoreCase(candidateRel.replace('\\\\','/'));
+                    }else if(dataPath!=null&&dataCol>=0){
+                        String candidatePath=files.getString(dataCol);
+                        if(candidatePath!=null){
+                            int a=dataPath.lastIndexOf('/'),b=candidatePath.lastIndexOf('/');
+                            sameDirectory=a>=0&&b>=0&&dataPath.substring(0,a).equalsIgnoreCase(candidatePath.substring(0,b));
+                        }
+                    }
+                    if(sameDirectory&&idCol>=0){
+                        return ContentUris.withAppendedId(filesUri,files.getLong(idCol));
+                    }
+                }
+            }
+        }catch(RuntimeException ignored){
+        }finally{
+            if(audio!=null)audio.close();
+            if(files!=null)files.close();
+        }
+        return null;
+    }
+
     private void playTrack(int p){
         if(tracks.isEmpty()||p<0||p>=tracks.size())return;
         release();
@@ -486,6 +556,10 @@ public class MainActivity extends Activity {
             if(sidecar==null)sidecar=folderLyrics.get(baseNameFromUri(t.uri));
             if(sidecar==null)sidecar=folderLyrics.get(baseName(t.title));
             if(sidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,sidecar)));}catch(Exception ignored){}
+            if(lyrics.isEmpty()&&selectedTrees.isEmpty()){
+                Uri mediaSidecar=findMediaStoreSidecar(t);
+                if(mediaSidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,mediaSidecar)));}catch(Exception ignored){}
+            }
         }
         if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.isEmpty()?"请导入当前歌曲的 .lrc 歌词":"已自动载入同步歌词 · "+lyrics.size()+" 行");
         refreshExpandedLyrics();
