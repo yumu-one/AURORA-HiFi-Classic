@@ -93,8 +93,8 @@ public class MainActivity extends Activity {
         dock.addView(seek,new LinearLayout.LayoutParams(-1,dp(24)));
         LinearLayout foot=new LinearLayout(this);foot.setGravity(Gravity.CENTER_VERTICAL);
         time=label("0:00  /  0:00",10,MUTED,true);
-        TextView import=label("导入 LRC",10,ACCENT,true);import.setPadding(dp(12),dp(6),dp(12),dp(6));import.setBackground(shape(PANEL2,dp(8),0,0));import.setOnClickListener(v->chooseLrc());
-        foot.addView(time,new LinearLayout.LayoutParams(0,-2,1));foot.addView(import);dock.addView(foot);
+        TextView importButton=label("导入 LRC",10,ACCENT,true);import.setPadding(dp(12),dp(6),dp(12),dp(6));import.setBackground(shape(PANEL2,dp(8),0,0));import.setOnClickListener(v->chooseLrc());
+        foot.addView(time,new LinearLayout.LayoutParams(0,-2,1));foot.addView(importButton);dock.addView(foot);
         lyric=label("选择歌曲后载入同步歌词",12,MUTED,false);lyric.setGravity(Gravity.CENTER);lyric.setPadding(0,dp(8),0,0);dock.addView(lyric);
         View dockGap=new View(this);page.addView(dockGap,new LinearLayout.LayoutParams(1,dp(10)));page.addView(dock);
         setContentView(page);
