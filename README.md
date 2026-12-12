@@ -3,12 +3,12 @@
 Local Hi-Fi music player for Android 4.4+ (API 19+).
 
 ## Current Classic build
-Version 0.6.0 — expanded player and immersive lyrics.
+Version 0.7.0 — multi-folder library, redesigned settings and custom image crop.
 - Tap the compact playback deck to open a full-screen player; use the down control or Back to collapse.
 - Full synchronized LRC lyrics with active-line emphasis and automatic scrolling.
 - Select a local image as the player background; the image URI and blur setting persist across launches.
 - Adjustable background blur, processed on a downscaled bitmap for legacy Android compatibility, with a dark readability overlay.
-- Existing local library scan, folder selection, embedded cover art and manual/sidecar LRC import remain available.
+- Add and combine multiple SAF music folders; remove individual folders or clear the folder list. Duplicate tracks are filtered during combined scans.\n- Settings redesigned as compact grouped rows showing current preferences.\n- Background image crop editor supports drag-to-position and pinch-to-zoom; applies a portrait crop before blur processing.\n- Existing local library scan, embedded cover art and manual/sidecar LRC import remain available.
 - UI direction: restrained reference-audio instrument styling; fewer decorative cards and gradients.
 
 ## Compatibility and audio limitations
