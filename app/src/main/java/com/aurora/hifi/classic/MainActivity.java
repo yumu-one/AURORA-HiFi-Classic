@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
         details.addView(expandedTime,new LinearLayout.LayoutParams(0,-2,1));details.addView(expandedFormat,new LinearLayout.LayoutParams(0,-2,2));details.addView(expandedDuration,new LinearLayout.LayoutParams(0,-2,1));expandedDuration.setGravity(Gravity.RIGHT);
         playback.addView(details);expandedContent.addView(playback);
         LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(5),0,dp(3));
-        TextView previous=control("Ⅱ◀",v->previousTrack());expandedPlay=control("Ⅱ",v->toggle());TextView next=control("▶Ⅱ",v->nextTrack());
+        TextView previous=control("◀|",v->previousTrack());expandedPlay=control("Ⅱ",v->toggle());TextView next=control("|▶",v->nextTrack());
         controls.addView(previous,new LinearLayout.LayoutParams(dp(76),dp(54)));controls.addView(expandedPlay,new LinearLayout.LayoutParams(dp(88),dp(54)));controls.addView(next,new LinearLayout.LayoutParams(dp(76),dp(54)));
         expandedContent.addView(controls);
         LinearLayout actions=new LinearLayout(this);actions.setOrientation(1);actions.setPadding(dp(22),dp(5),dp(22),dp(5));
