@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
                 case "more":ink.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(5,12,1.8f,ink);c.drawCircle(12,12,1.8f,ink);c.drawCircle(19,12,1.8f,ink);break;
                 case "home":p.moveTo(3,11);p.lineTo(12,3);p.lineTo(21,11);p.moveTo(6,10);p.lineTo(6,21);p.lineTo(18,21);p.lineTo(18,10);c.drawPath(p,ink);break;
                 case "library":c.drawRoundRect(3,4,21,20,2,2,ink);c.drawLine(7,8,7,16,ink);c.drawLine(11,8,11,16,ink);c.drawLine(15,8,15,16,ink);break;
+                case "search":c.drawCircle(10,10,6.5f,ink);c.drawLine(15,15,21,21,ink);break;
                 case "settings":c.drawCircle(12,12,8,ink);c.drawCircle(12,12,3,ink);for(int a=0;a<8;a++){double q=a*Math.PI/4;c.drawLine((float)(12+9*Math.cos(q)),(float)(12+9*Math.sin(q)),(float)(12+11*Math.cos(q)),(float)(12+11*Math.sin(q)),ink);}break;
                 default:c.drawCircle(12,12,8,ink);
             }c.restore();
