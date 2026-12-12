@@ -565,25 +565,19 @@ public class MainActivity extends Activity {
     private boolean handleArtworkZoomTouch(android.view.MotionEvent event){
         switch(event.getActionMasked()){
             case android.view.MotionEvent.ACTION_DOWN:
-                if(artworkZoomAnimator!=null)artworkZoomAnimator.cancel();
                 artworkTouchDownY=event.getRawY();artworkDragging=false;return true;
-            case android.view.MotionEvent.ACTION_MOVE:{
-                float dy=artworkTouchDownY-event.getRawY();
-                if(Math.abs(dy)>dp(5))artworkDragging=true;
-                if(artworkDragging){
-                    float range=Math.max(1,expandedArtworkMaxHeight-expandedArtworkBaseHeight);
-                    float next=Math.max(0f,Math.min(1f,artworkZoomProgress+(dy/range)));
-                    artworkTouchDownY=event.getRawY();
-                    applyArtworkZoom(next);
-                }
+            case android.view.MotionEvent.ACTION_MOVE:
+                if(event.getRawY()-artworkTouchDownY>dp(10))artworkDragging=true;
+                return true;
+            case android.view.MotionEvent.ACTION_UP:{
+                float pull=event.getRawY()-artworkTouchDownY;
+                boolean close=artworkDragging&&pull>=dp(56);
+                artworkDragging=false;
+                if(close)collapsePlayer();
                 return true;
             }
-            case android.view.MotionEvent.ACTION_UP:
-                if(!artworkDragging)animateArtworkZoom(artworkZoomProgress>0.5f?0f:1f,220);
-                else animateArtworkZoom(artworkZoomProgress>=0.48f?1f:0f,180);
-                return true;
             case android.view.MotionEvent.ACTION_CANCEL:
-                animateArtworkZoom(artworkZoomProgress>=0.5f?1f:0f,180);return true;
+                artworkDragging=false;return true;
         }
         return true;
     }
@@ -858,9 +852,32 @@ public class MainActivity extends Activity {
         if(expandedPage==null||expandedPage.getVisibility()!=View.VISIBLE||playerTransition)return;
         playerTransition=true;
         if(currentTrackHiRes)animateHiResBadge(false);
-        expandedPage.animate().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(460)
-            .setInterpolator(new android.view.animation.AccelerateInterpolator())
-            .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);setImmersivePlayerWindow(false);playerTransition=false;}).start();
+        try{
+            int[] from=new int[2],to=new int[2],rootPos=new int[2];
+            expandedCover.getLocationOnScreen(from);cover.getLocationOnScreen(to);root.getLocationOnScreen(rootPos);
+            MorphCoverView moving=new MorphCoverView(this);
+            moving.setScaleType(ImageView.ScaleType.CENTER_CROP);moving.setImageDrawable(expandedCover.getDrawable());moving.setCornerRadius(0f);
+            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,expandedCover.getWidth()),Math.max(1,expandedCover.getHeight()));
+            lp.leftMargin=from[0]-rootPos[0];lp.topMargin=from[1]-rootPos[1];root.addView(moving,lp);
+            expandedCover.setAlpha(0f);
+            float sx=(float)cover.getWidth()/Math.max(1,expandedCover.getWidth());
+            float sy=(float)cover.getHeight()/Math.max(1,expandedCover.getHeight());
+            moving.setPivotX(0f);moving.setPivotY(0f);
+            moving.animate().translationX(to[0]-from[0]).translationY(to[1]-from[1]).scaleX(sx).scaleY(sy).alpha(0.15f)
+                .setDuration(460).setInterpolator(new android.view.animation.PathInterpolator(0.4f,0f,0.8f,0.3f))
+                .withEndAction(()->{
+                    root.removeView(moving);expandedCover.setAlpha(1f);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
+                    setImmersivePlayerWindow(false);playerTransition=false;
+                }).start();
+            android.animation.ValueAnimator corners=android.animation.ValueAnimator.ofFloat(0f,dp(9));
+            corners.setDuration(460);corners.addUpdateListener(a->moving.setCornerRadius((Float)a.getAnimatedValue()));corners.start();
+            expandedPage.animate().alpha(0.18f).setDuration(460).setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
+        }catch(Exception e){
+            expandedCover.setAlpha(1f);
+            expandedPage.animate().alpha(0f).setDuration(300).withEndAction(()->{
+                expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);setImmersivePlayerWindow(false);playerTransition=false;
+            }).start();
+        }
     }
     private void scheduleLyricImmersion(){
         if(expandedFooter==null)return;
