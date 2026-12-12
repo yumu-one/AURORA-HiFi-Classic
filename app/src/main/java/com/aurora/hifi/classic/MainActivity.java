@@ -169,11 +169,77 @@ public class MainActivity extends Activity {
         return s;
     }
 
+
+    private LinearLayout buildSharedPlaybackFooter(){
+        LinearLayout footer=new LinearLayout(this);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setPadding(dp(20),dp(10),dp(20),dp(14));
+        footer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00202730,0xE6101318,0xF2101318}));
+        SeekBar bar=expandedSeek;
+        if(bar==null)bar=createSeek();
+        if(bar.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)bar.getParent()).removeView(bar);
+        expandedSeek=bar;
+        LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(24));
+        footer.addView(bar,seekLp);
+        LinearLayout details=new LinearLayout(this);
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        TextView elapsed=expandedTime==null?label("0:00",10,TEXT,true):expandedTime;
+        TextView format=expandedFormat==null?label("",9,MUTED,true):expandedFormat;
+        TextView total=expandedDuration==null?label("0:00",10,MUTED,true):expandedDuration;
+        details.addView(elapsed,new LinearLayout.LayoutParams(0,-2,1));
+        format.setGravity(Gravity.CENTER);
+        details.addView(format,new LinearLayout.LayoutParams(0,-2,3));
+        total.setGravity(Gravity.RIGHT);
+        details.addView(total,new LinearLayout.LayoutParams(0,-2,1));
+        footer.addView(details);
+        LinearLayout controls=new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER);
+        controls.setPadding(0,dp(7),0,dp(5));
+        TextView previous=control("Ⅱ◀",v->previousTrack());
+        TextView toggle=control("Ⅱ",v->toggle());
+        expandedPlay=toggle;
+        TextView next=control("▶Ⅱ",v->nextTrack());
+        controls.addView(previous,new LinearLayout.LayoutParams(dp(70),dp(48)));
+        controls.addView(toggle,new LinearLayout.LayoutParams(dp(88),dp(48)));
+        controls.addView(next,new LinearLayout.LayoutParams(dp(70),dp(48)));
+        footer.addView(controls);
+        LinearLayout tabs=new LinearLayout(this);
+        tabs.setGravity(Gravity.CENTER);
+        TextView lyricsTab=label("♫",19,TEXT,true);
+        TextView routeTab=label("⌁",19,TEXT,true);
+        TextView queueTab=label("☷",19,TEXT,true);
+        TextView[] tabViews={lyricsTab,routeTab,queueTab};
+        for(TextView tab:tabViews){
+            tab.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
+            lp.leftMargin=dp(5);lp.rightMargin=dp(5);
+            tabs.addView(tab,lp);
+        }
+        lyricsTab.setOnClickListener(v->{if(expandedSubMode==1)showPlayerMode();else showLyricMode();});
+        routeTab.setOnClickListener(v->showAudioRouteInfo());
+        queueTab.setOnClickListener(v->{if(expandedSubMode==2)showPlayerMode();else showQueueMode();});
+        int active=expandedSubMode;
+        for(int i=0;i<tabViews.length;i++){
+            boolean selected=(i==0&&active==1)||(i==2&&active==2);
+            tabViews[i].setBackground(shape(selected?ACCENT:0x33252B32,dp(13),selected?0:0x335D6873,selected?0:1));
+            tabViews[i].setTextColor(selected?BG:TEXT);
+        }
+        footer.addView(tabs);
+        return footer;
+    }
+
+    private void showAudioRouteInfo(){
+        String message="当前由 Android 系统音频输出管理播放。\nUSB DAC 是否以独占/Bit-perfect 模式工作，取决于系统与设备协商；本播放器不会在未验证时标记为独占输出。";
+        new android.app.AlertDialog.Builder(this).setTitle("音频输出").setMessage(message)
+            .setPositiveButton("知道了",null).show();
+    }
+
     private void buildExpandedPlayer(){
         expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
         View dim=new View(this);dim.setBackgroundColor(0x99000000);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
-        expandedScroll=new ScrollView(this);expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
+        expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(dp(20),dp(8),dp(20),dp(22));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(0,0,0,dp(12));
         TextView collapse=label("⌄",27,TEXT,false);collapse.setGravity(Gravity.CENTER);collapse.setOnClickListener(v->collapsePlayer());
@@ -205,15 +271,22 @@ public class MainActivity extends Activity {
         expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
         expandedContent.addView(expandedLyricHint);expandedContent.addView(expandedLyricColumn);
         queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setVisibility(View.GONE);expandedContent.addView(queueColumn);
-        expandedScroll.addView(expandedContent);expandedPage.addView(expandedScroll,new FrameLayout.LayoutParams(-1,-1));root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
+        controls.setVisibility(View.GONE);
+        actions.setVisibility(View.GONE);
+        expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
+        expandedScroll.addView(expandedContent);
+        expandedPage.addView(expandedScroll,new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+        expandedPage.addView(buildSharedPlaybackFooter(),footerLp);
+        root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
     }
 
     private void showLyricMode(){
-        lyricMode=true;expandedSubMode=1;expandedContent.removeAllViews();
+        lyricMode=true;expandedSubMode=1;expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(12));
-        ImageView mini=new ImageView(this);mini.setScaleType(ImageView.ScaleType.CENTER_CROP);mini.setImageDrawable(cover.getDrawable());top.addView(mini,new LinearLayout.LayoutParams(dp(76),dp(76)));
+        ImageView mini=new ImageView(this);mini.setScaleType(ImageView.ScaleType.CENTER_CROP);mini.setImageDrawable(cover.getDrawable());mini.setBackground(shape(PANEL2,dp(9),0,0));top.addView(mini,new LinearLayout.LayoutParams(dp(44),dp(44)));
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setPadding(dp(14),0,0,0);meta.setGravity(Gravity.CENTER_VERTICAL);
-        meta.addView(label(index>=0?tracks.get(index).title:"尚未播放",16,TEXT,true));meta.addView(label(index>=0?tracks.get(index).artist:"本地音乐",12,MUTED,false));
+        TextView miniTitle=label(index>=0?tracks.get(index).title:"尚未播放",14,TEXT,true);TextView miniArtist=label(index>=0?tracks.get(index).artist:"本地音乐",10,MUTED,false);setMarquee(miniTitle);setMarquee(miniArtist);meta.addView(miniTitle);meta.addView(miniArtist);
         top.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         TextView back=label("‹",27,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
         expandedLyricHint=label("LYRICS",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);expandedContent.addView(expandedLyricHint);
@@ -226,7 +299,7 @@ public class MainActivity extends Activity {
         refreshExpandedLyrics();
     }
     private void showQueueMode(){
-        lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();
+        lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(2),dp(14),dp(2),dp(18));
         TextView back=label("‹",30,TEXT,false);back.setGravity(Gravity.CENTER);back.setOnClickListener(v->showPlayerMode());
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);heading.setPadding(dp(12),0,0,0);
@@ -266,6 +339,17 @@ public class MainActivity extends Activity {
         expandedPage.setVisibility(View.VISIBLE);
         refreshExpandedLyrics();
     }
+
+    private void setMarquee(TextView view){
+        if(view==null)return;
+        view.setSingleLine(true);
+        view.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+        view.setMarqueeRepeatLimit(-1);
+        view.setSelected(true);
+        view.setFocusable(false);
+        view.setFocusableInTouchMode(false);
+    }
+
     private TextView control(String text,View.OnClickListener click){TextView v=label(text,20,TEXT,true);v.setGravity(Gravity.CENTER);v.setOnClickListener(click);return v;}
     private void expandPlayer(){
         if(expandedPage==null||expandedPage.getVisibility()==View.VISIBLE||playerTransition)return;
