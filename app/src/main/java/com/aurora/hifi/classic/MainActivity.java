@@ -18,6 +18,10 @@ import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.View;
 import android.widget.*;
 import java.io.InputStream;
@@ -525,6 +529,17 @@ public class MainActivity extends Activity {
         int active=currentLyric;currentLyric=-1;updateLyricHighlight(active,false);
         for(TextView line:expandedLyricViews){line.setAlpha(0f);line.setTranslationY(dp(8));line.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
     }
+    private CharSequence buildLyricDisplayText(String raw,boolean active){
+        if(raw==null)return "";
+        int split=raw.indexOf('\n');
+        if(split<0)return raw;
+        SpannableStringBuilder styled=new SpannableStringBuilder(raw);
+        int secondaryColor=active?0xFFB8C0C9:0xFF89939E;
+        styled.setSpan(new RelativeSizeSpan(0.76f),split,raw.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(secondaryColor),split,raw.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return styled;
+    }
+
     private void updateLyricHighlight(int active,boolean scroll){
         if(active==currentLyric&&active>=0&&!scroll)return;
         currentLyric=active;
@@ -532,6 +547,7 @@ public class MainActivity extends Activity {
             TextView v=expandedLyricViews.get(i);int distance=active<0?3:Math.abs(i-active);
             v.animate().cancel();boolean selected=distance==0;
             v.setTextColor(selected?TEXT:0xFF9AA3AC);
+            v.setText(buildLyricDisplayText(lyrics.get(i).text,selected));
             float scale=selected?1.08f:Math.max(0.92f,1f-distance*0.025f);
             v.animate().scaleX(scale).scaleY(scale).alpha(selected?1f:Math.max(0.22f,0.72f-distance*0.12f))
                 .setDuration(230).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
