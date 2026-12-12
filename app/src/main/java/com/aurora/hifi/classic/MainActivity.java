@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     private FrameLayout lyricLayer;
     private LinearLayout expandedFooter, expandedSongInfo;
     private LinearLayout miniPlayerBar, miniSongMeta;
-    private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3;
+    private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3, miniBarHeightDp=64, glassStrength=72;
     private boolean lyricImmersive=false;
     private Runnable lyricImmersiveTask;
     private Uri backgroundUri;
@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private final Map<String,Uri> folderLyrics=new HashMap<String,Uri>();
     private final Map<String,String> audioFileNames=new HashMap<String,String>();
     private EditText search;
+    private View glassSource, glassSearch, glassNav;
     private ListView list;
     private MediaPlayer player;
     private SeekBar seek, expandedSeek;
@@ -176,6 +177,8 @@ public class MainActivity extends Activity {
         miniInfoOffsetDp=getPreferences(0).getInt("mini_info_offset",0);
         miniInfoTextSize=getPreferences(0).getInt("mini_info_size",13);
         miniInfoGapDp=getPreferences(0).getInt("mini_info_gap",3);
+        miniBarHeightDp=getPreferences(0).getInt("mini_bar_height",64);
+        glassStrength=getPreferences(0).getInt("glass_strength",72);
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
         String savedBackground=getPreferences(0).getString("background_uri",null);
@@ -206,7 +209,7 @@ public class MainActivity extends Activity {
         header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));header.addView(settings,new LinearLayout.LayoutParams(dp(44),dp(44)));
         settings.setOnClickListener(v->showSettings());page.addView(header);
         LinearLayout sourceRow=new LinearLayout(this);sourceRow.setGravity(Gravity.CENTER_VERTICAL);sourceRow.setPadding(0,dp(12),0,dp(10));
-        TextView source=label(english?"LOCAL FILES":"本地文件",11,ACCENT,true);
+        TextView source=label(english?"LOCAL FILES":"本地文件",11,ACCENT,true);glassSource=source;
         source.setPadding(dp(14),dp(8),dp(14),dp(8));source.setBackground(shape(PANEL,dp(18),0x334A5662,1));
         source.setOnClickListener(v->chooseMusicFolder());source.setOnLongClickListener(v->{showFolderSettings();return true;});
         TextView permission=label(english?"ACCESS":"文件权限",10,MUTED,true);permission.setGravity(Gravity.CENTER);
@@ -215,7 +218,7 @@ public class MainActivity extends Activity {
         LinearLayout searchWrap=new LinearLayout(this);searchWrap.setGravity(Gravity.CENTER_VERTICAL);
         search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);
         search.setHint(english?"Search songs, artists, albums":"搜索歌曲、歌手、专辑");search.setTextSize(14);
-        search.setPadding(dp(16),0,dp(16),0);search.setBackground(shape(palette==-1&&!isSystemDark()?0xE6FFFFFF:0xB91D232A,dp(24),0x334A5662,1));
+        search.setPadding(dp(16),0,dp(16),0);glassSearch=search;search.setBackground(glassSurface(24));
         searchWrap.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));page.addView(searchWrap);
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter(s.toString());}public void afterTextChanged(android.text.Editable e){}});
         LinearLayout section=new LinearLayout(this);section.setGravity(Gravity.CENTER_VERTICAL);section.setPadding(dp(2),dp(16),dp(2),dp(8));
@@ -256,7 +259,7 @@ public class MainActivity extends Activity {
         seek.setVisibility(View.GONE);
         time=label("0:00 / 0:00",9,MUTED,true);time.setVisibility(View.GONE);
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(7),dp(7),dp(7),dp(7));
-        nav.setBackground(shape(palette==-1&&!isSystemDark()?0xDCE8EAED:0xB9232930,dp(30),0x335C6671,1));
+        glassNav=nav;nav.setBackground(glassSurface(30));
         LinearLayout home=navItem("home",english?"Home":"首页",true);
         LinearLayout settingsTab=navItem("settings",english?"Settings":"设置",false);
         LinearLayout searchTab=navItem("search",english?"Search":"搜索",false);
@@ -292,6 +295,8 @@ public class MainActivity extends Activity {
                 :new int[]{0xB94D5660,0xB23E4650,0xB94D5660});
         // Full capsule silhouette: both left and right ends stay completely rounded.
         glass.setCornerRadius(dp(999));
+        int alpha=105+(Math.max(0,Math.min(100,glassStrength))*110/100);
+        glass.setAlpha(Math.min(245,alpha));
         glass.setStroke(dp(1),light?0x66717C87:0x667F8A96);
         return glass;
     }
@@ -1011,7 +1016,8 @@ public class MainActivity extends Activity {
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
-        addSettingRow(panel,"底栏与歌曲信息布局","位置、字号、上下间距可调",()->showMiniLayoutSettings());
+        addSettingRow(panel,"底栏与歌曲信息布局","高度、上下位置、字号与间距可调",()->showMiniLayoutSettings());
+        addSettingRow(panel,"模块玻璃模糊强度","当前强度："+glassStrength+" / 100（不影响背景图片）",()->showGlassSettings());
         addSettingRow(panel,english?"Music folders":"音乐文件夹",selectedTrees.size()+" 个已添加",()->showFolderSettings());
         scroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
         LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1);
@@ -1035,6 +1041,57 @@ public class MainActivity extends Activity {
         closing.animate().alpha(0f).translationY(dp(8)).setDuration(170)
             .withEndAction(()->{if(root!=null)root.removeView(closing);}).start();
     }
+    private android.graphics.drawable.Drawable glassSurface(float radiusDp){
+        int strength=Math.max(0,Math.min(100,glassStrength));
+        int alpha=105+(strength*110/100);
+        int edge=70+(strength*90/100);
+        int top=Color.argb(alpha,77,86,96),mid=Color.argb(Math.max(65,alpha-18),58,67,77);
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,mid,top});
+        d.setCornerRadius(dp(radiusDp));
+        d.setStroke(dp(1),Color.argb(edge,151,164,177));
+        return d;
+    }
+    private void applyGlassSettings(){
+        if(miniPlayerBar!=null)miniPlayerBar.setBackground(glassSurface(999));
+        if(glassSource!=null)glassSource.setBackground(glassSurface(18));
+        if(glassSearch!=null)glassSearch.setBackground(glassSurface(24));
+        if(glassNav!=null)glassNav.setBackground(glassSurface(30));
+        if(settingsPage instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)settingsPage;
+            for(int i=0;i<group.getChildCount();i++){
+                View child=group.getChildAt(i);
+                if(child instanceof ScrollView){
+                    View inner=((ScrollView)child).getChildAt(0);
+                    if(inner!=null)inner.setBackground(glassSurface(22));
+                }
+            }
+        }
+    }
+    private void showGlassSettings(){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(14),dp(22),dp(8));
+        TextView value=label("玻璃效果强度："+glassStrength+" / 100",13,TEXT,true);
+        TextView note=label("仅调整底栏、本地文件、搜索与设置模块的玻璃表面；不改变播放器背景图片的模糊。",11,MUTED,false);
+        note.setPadding(0,dp(6),0,dp(10));
+        SeekBar slider=new SeekBar(this);slider.setMax(100);slider.setProgress(glassStrength);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){value.setText("玻璃效果强度："+p+" / 100");}
+        });
+        box.addView(value);box.addView(note);box.addView(slider);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("模块玻璃效果").setView(box)
+            .setPositiveButton("应用",null).setNegativeButton("取消",null).setNeutralButton("恢复默认",null).create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                glassStrength=slider.getProgress();getPreferences(0).edit().putInt("glass_strength",glassStrength).apply();applyGlassSettings();dialog.dismiss();
+            });
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                glassStrength=72;slider.setProgress(72);value.setText("玻璃效果强度：72 / 100");
+                getPreferences(0).edit().putInt("glass_strength",72).apply();applyGlassSettings();
+            });
+        });
+        dialog.show();
+    }
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(4),dp(13),dp(4),dp(13));
         TextView name=label(title,14,TEXT,true),value=label(detail,11,MUTED,false);value.setPadding(0,dp(4),0,0);row.addView(name);row.addView(value);
@@ -1051,7 +1108,7 @@ public class MainActivity extends Activity {
     private void showLanguageSettings(){final String[] a={"简体中文","English"};new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
     private void applyMiniLayoutSettings(){
-        if(miniPlayerBar!=null)miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));
+        if(miniPlayerBar!=null){miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));miniPlayerBar.setMinimumHeight(dp(miniBarHeightDp));}
         if(miniSongMeta!=null)miniSongMeta.setTranslationY(dp(miniInfoOffsetDp));
         if(now!=null)now.setTextSize(miniInfoTextSize);
         if(nowArtist!=null)nowArtist.setTextSize(Math.max(9,miniInfoTextSize-3));
@@ -1063,16 +1120,19 @@ public class MainActivity extends Activity {
     private void showMiniLayoutSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(8),dp(22),dp(8));
         TextView barLabel=label("",12,TEXT,true),infoLabel=label("",12,TEXT,true),sizeLabel=label("",12,TEXT,true),gapLabel=label("",12,TEXT,true);
-        SeekBar bar=new SeekBar(this),info=new SeekBar(this),size=new SeekBar(this),gap=new SeekBar(this);
+        TextView heightLabel=label("",12,TEXT,true);
+        SeekBar bar=new SeekBar(this),info=new SeekBar(this),size=new SeekBar(this),gap=new SeekBar(this),height=new SeekBar(this);
         bar.setMax(24);bar.setProgress(miniBarOffsetDp+12);
         info.setMax(24);info.setProgress(miniInfoOffsetDp+12);
         size.setMax(6);size.setProgress(miniInfoTextSize-10);
         gap.setMax(10);gap.setProgress(miniInfoGapDp);
+        height.setMax(32);height.setProgress(Math.max(0,Math.min(32,miniBarHeightDp-52)));
         Runnable refresh=()->{
             barLabel.setText("底栏上下位置："+(bar.getProgress()-12)+" dp");
             infoLabel.setText("歌曲信息上下位置："+(info.getProgress()-12)+" dp");
             sizeLabel.setText("歌曲信息字号："+(10+size.getProgress())+" sp");
             gapLabel.setText("歌名与歌手间距："+gap.getProgress()+" dp");
+            heightLabel.setText("底栏高度："+(52+height.getProgress())+" dp");
         };
         SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar s){}
@@ -1080,25 +1140,25 @@ public class MainActivity extends Activity {
             public void onProgressChanged(SeekBar s,int p,boolean fromUser){refresh.run();}
         };
         bar.setOnSeekBarChangeListener(listener);info.setOnSeekBarChangeListener(listener);
-        size.setOnSeekBarChangeListener(listener);gap.setOnSeekBarChangeListener(listener);
+        size.setOnSeekBarChangeListener(listener);gap.setOnSeekBarChangeListener(listener);height.setOnSeekBarChangeListener(listener);
         box.addView(barLabel);box.addView(bar);box.addView(infoLabel);box.addView(info);
-        box.addView(sizeLabel);box.addView(size);box.addView(gapLabel);box.addView(gap);refresh.run();
+        box.addView(sizeLabel);box.addView(size);box.addView(gapLabel);box.addView(gap);box.addView(heightLabel);box.addView(height);refresh.run();
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("底栏与歌曲信息布局").setView(box)
             .setPositiveButton("应用",null).setNegativeButton("取消",null).setNeutralButton("恢复默认",null).create();
         dialog.setOnShowListener(d->{
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 miniBarOffsetDp=bar.getProgress()-12;miniInfoOffsetDp=info.getProgress()-12;
-                miniInfoTextSize=10+size.getProgress();miniInfoGapDp=gap.getProgress();
+                miniInfoTextSize=10+size.getProgress();miniInfoGapDp=gap.getProgress();miniBarHeightDp=52+height.getProgress();
                 getPreferences(0).edit().putInt("mini_bar_offset",miniBarOffsetDp)
                     .putInt("mini_info_offset",miniInfoOffsetDp).putInt("mini_info_size",miniInfoTextSize)
-                    .putInt("mini_info_gap",miniInfoGapDp).apply();
+                    .putInt("mini_info_gap",miniInfoGapDp).putInt("mini_bar_height",miniBarHeightDp).apply();
                 applyMiniLayoutSettings();dialog.dismiss();
             });
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-                bar.setProgress(12);info.setProgress(12);size.setProgress(3);gap.setProgress(3);refresh.run();
-                miniBarOffsetDp=0;miniInfoOffsetDp=0;miniInfoTextSize=13;miniInfoGapDp=3;
+                bar.setProgress(12);info.setProgress(12);size.setProgress(3);gap.setProgress(3);height.setProgress(12);refresh.run();
+                miniBarOffsetDp=0;miniInfoOffsetDp=0;miniInfoTextSize=13;miniInfoGapDp=3;miniBarHeightDp=64;
                 getPreferences(0).edit().putInt("mini_bar_offset",0).putInt("mini_info_offset",0)
-                    .putInt("mini_info_size",13).putInt("mini_info_gap",3).apply();
+                    .putInt("mini_info_size",13).putInt("mini_info_gap",3).putInt("mini_bar_height",64).apply();
                 applyMiniLayoutSettings();
             });
         });
