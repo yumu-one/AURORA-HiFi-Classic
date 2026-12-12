@@ -609,7 +609,7 @@ public class MainActivity extends Activity {
                     boolean sameDirectory=false;
                     if(relativePath!=null&&relCol>=0){
                         String candidateRel=files.getString(relCol);
-                        sameDirectory=candidateRel!=null&&relativePath.replace('\\','/').equalsIgnoreCase(candidateRel.replace('\\\\','/'));
+                        sameDirectory=candidateRel!=null&&relativePath.replace('\\','/').equalsIgnoreCase(candidateRel.replace('\\','/'));
                     }else if(dataPath!=null&&dataCol>=0){
                         String candidatePath=files.getString(dataCol);
                         if(candidatePath!=null){
