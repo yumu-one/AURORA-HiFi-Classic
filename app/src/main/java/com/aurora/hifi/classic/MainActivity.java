@@ -477,8 +477,11 @@ public class MainActivity extends Activity {
         Cursor audio=null, files=null;
         try{
             Uri audioUri=Uri.parse(track.uri);
-            String[] audioCols={MediaStore.MediaColumns.DISPLAY_NAME,
-                MediaStore.MediaColumns.RELATIVE_PATH,MediaStore.MediaColumns.DATA};
+            List<String> audioProjection=new ArrayList<String>();
+            audioProjection.add(MediaStore.MediaColumns.DISPLAY_NAME);
+            if(Build.VERSION.SDK_INT>=29)audioProjection.add(MediaStore.MediaColumns.RELATIVE_PATH);
+            else audioProjection.add(MediaStore.MediaColumns.DATA);
+            String[] audioCols=audioProjection.toArray(new String[0]);
             String displayName=null,relativePath=null,dataPath=null;
             try{
                 audio=getContentResolver().query(audioUri,audioCols,null,null,null);
@@ -499,9 +502,12 @@ public class MainActivity extends Activity {
             if(base.isEmpty())return null;
             String lrcName=base+".lrc";
             Uri filesUri=MediaStore.Files.getContentUri("external");
-            String[] projection={MediaStore.Files.FileColumns._ID,
-                MediaStore.MediaColumns.DISPLAY_NAME,MediaStore.MediaColumns.RELATIVE_PATH,
-                MediaStore.MediaColumns.DATA};
+            List<String> fileProjection=new ArrayList<String>();
+            fileProjection.add(MediaStore.Files.FileColumns._ID);
+            fileProjection.add(MediaStore.MediaColumns.DISPLAY_NAME);
+            if(Build.VERSION.SDK_INT>=29)fileProjection.add(MediaStore.MediaColumns.RELATIVE_PATH);
+            else fileProjection.add(MediaStore.MediaColumns.DATA);
+            String[] projection=fileProjection.toArray(new String[0]);
             String selection=MediaStore.MediaColumns.DISPLAY_NAME+"=?";
             String[] args={lrcName};
             files=getContentResolver().query(filesUri,projection,selection,args,null);
@@ -516,7 +522,7 @@ public class MainActivity extends Activity {
                     boolean sameDirectory=false;
                     if(relativePath!=null&&relCol>=0){
                         String candidateRel=files.getString(relCol);
-                        sameDirectory=candidateRel!=null&&relativePath.replace('\\\\','/').equalsIgnoreCase(candidateRel.replace('\\\\','/'));
+                        sameDirectory=candidateRel!=null&&relativePath.replace('\\','/').equalsIgnoreCase(candidateRel.replace('\\\\','/'));
                     }else if(dataPath!=null&&dataCol>=0){
                         String candidatePath=files.getString(dataCol);
                         if(candidatePath!=null){
