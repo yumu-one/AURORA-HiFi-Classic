@@ -44,7 +44,7 @@ public class TrackAdapter extends BaseAdapter {
         artLp.rightMargin=dp(13);row.addView(artwork,artLp);
         LinearLayout meta=new LinearLayout(context);meta.setOrientation(LinearLayout.VERTICAL);
         TextView title=new TextView(context);title.setText(t.title==null?"未知曲目":t.title);
-        title.setTextColor(0xFFF0F2F4);title.setTextSize(14);title.setTypeface(Typeface.DEFAULT,Typeface.MEDIUM);
+        title.setTextColor(0xFFF0F2F4);title.setTextSize(14);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         TextView artist=new TextView(context);
         artist.setText(t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist);
