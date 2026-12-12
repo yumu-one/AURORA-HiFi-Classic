@@ -46,6 +46,9 @@ public class MainActivity extends Activity {
     private FrameLayout root, expandedPage;
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll;
+    private LinearLayout expandedFooter;
+    private boolean lyricImmersive=false;
+    private Runnable lyricImmersiveTask;
     private Uri backgroundUri;
     private final List<Uri> selectedTrees=new ArrayList<Uri>();
     private final Map<String,Uri> folderLyrics=new HashMap<String,Uri>();
@@ -390,13 +393,17 @@ public class MainActivity extends Activity {
         expandedScroll.addView(expandedContent);
         expandedPage.addView(expandedScroll,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
-        expandedPage.addView(buildSharedPlaybackFooter(),footerLp);
+        expandedFooter=buildSharedPlaybackFooter();
+        expandedPage.addView(expandedFooter,footerLp);
         root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
         applyAccentToPlayerTree(expandedPage);
     }
 
     private void showLyricMode(){
-        lyricMode=true;expandedSubMode=1;expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
+        lyricMode=true;expandedSubMode=1;lyricImmersive=false;
+        if(lyricImmersiveTask!=null)handler.removeCallbacks(lyricImmersiveTask);
+        if(expandedFooter!=null){expandedFooter.animate().cancel();expandedFooter.setVisibility(View.VISIBLE);expandedFooter.setAlpha(1f);expandedFooter.setTranslationY(0f);}
+        expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(24));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(12));
         ImageView mini=new ImageView(this);mini.setScaleType(ImageView.ScaleType.CENTER_CROP);mini.setImageDrawable(cover.getDrawable());mini.setBackground(shape(PANEL2,dp(9),0,0));top.addView(mini,new LinearLayout.LayoutParams(dp(44),dp(44)));
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setPadding(dp(14),0,0,0);meta.setGravity(Gravity.CENTER_VERTICAL);
@@ -415,7 +422,13 @@ public class MainActivity extends Activity {
         expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.START);
         holder.addView(expandedLyricColumn);expandedScroll.addView(holder);
         expandedContent.addView(expandedScroll,new LinearLayout.LayoutParams(-1,0,1));
+        expandedScroll.post(()->{
+            int centerPad=Math.max(dp(24),expandedScroll.getHeight()/2-dp(28));
+            holder.setPadding(dp(20),centerPad,dp(20),centerPad);
+            if(currentLyric>=0)updateLyricHighlight(currentLyric,true);
+        });
         refreshExpandedLyrics();
+        scheduleLyricImmersion();
     }
 
     private void syncPlaybackState(){
@@ -528,7 +541,8 @@ public class MainActivity extends Activity {
         if(expandedPage!=null)applyAccentToPlayerTree(expandedPage);
     }
     private void showPlayerMode(){
-        lyricMode=false;expandedSubMode=0;
+        lyricMode=false;expandedSubMode=0;lyricImmersive=false;
+        if(lyricImmersiveTask!=null)handler.removeCallbacks(lyricImmersiveTask);
         root.removeView(expandedPage);
         buildExpandedPlayer();
         expandedPage.setVisibility(View.VISIBLE);
@@ -588,7 +602,30 @@ public class MainActivity extends Activity {
             .setInterpolator(new android.view.animation.AccelerateInterpolator())
             .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);setImmersivePlayerWindow(false);playerTransition=false;}).start();
     }
-    @Override public void onBackPressed(){if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
+    private void scheduleLyricImmersion(){
+        if(expandedFooter==null)return;
+        if(lyricImmersiveTask!=null)handler.removeCallbacks(lyricImmersiveTask);
+        lyricImmersiveTask=()->{
+            if(expandedPage==null||expandedPage.getVisibility()!=View.VISIBLE||expandedSubMode!=1||expandedFooter==null)return;
+            lyricImmersive=true;
+            expandedFooter.animate().translationY(expandedFooter.getHeight()+dp(28)).alpha(0f).setDuration(380)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator()).withEndAction(()->{
+                    if(lyricImmersive&&expandedFooter!=null)expandedFooter.setVisibility(View.INVISIBLE);
+                }).start();
+        };
+        handler.postDelayed(lyricImmersiveTask,1000);
+    }
+    private void revealFooterThenCover(){
+        if(lyricImmersiveTask!=null)handler.removeCallbacks(lyricImmersiveTask);
+        lyricImmersive=false;
+        if(expandedFooter==null){showPlayerMode();return;}
+        expandedFooter.setVisibility(View.VISIBLE);
+        expandedFooter.animate().cancel();
+        expandedFooter.setTranslationY(expandedFooter.getHeight()+dp(28));expandedFooter.setAlpha(0f);
+        expandedFooter.animate().translationY(0f).alpha(1f).setDuration(240)
+            .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->showPlayerMode()).start();
+    }
+    @Override public void onBackPressed(){if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode==1){revealFooterThenCover();}else if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
 
     private void refreshExpandedLyrics(){
         if(expandedTitle==null)return;
@@ -622,13 +659,15 @@ public class MainActivity extends Activity {
             v.animate().cancel();boolean selected=distance==0;
             v.setTextColor(selected?ACCENT:blendColor(0xFF9AA3AC,ACCENT,0.18f));
             v.setText(buildLyricDisplayText(lyrics.get(i).text,selected));
-            float scale=selected?1.08f:Math.max(0.92f,1f-distance*0.025f);
-            v.animate().scaleX(scale).scaleY(scale).alpha(selected?1f:Math.max(0.22f,0.72f-distance*0.12f))
+            float scale=selected?1.08f:Math.max(0.90f,1f-distance*0.018f);
+            float focusAlpha=selected?1f:Math.max(0.12f,0.78f-distance*0.14f);
+            v.animate().scaleX(scale).scaleY(scale).alpha(focusAlpha)
                 .setDuration(230).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             v.setTextSize(selected?currentLyricFontSize:lyricFontSize);
             v.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);
             v.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-            v.getPaint().setMaskFilter(selected?null:new BlurMaskFilter(dp(Math.min(2.4f,0.55f+distance*0.45f)),BlurMaskFilter.Blur.NORMAL));
+            float blurRadius=selected?0f:Math.min(7.0f,0.8f+distance*0.9f);
+            v.getPaint().setMaskFilter(selected?null:new BlurMaskFilter(dp(blurRadius),BlurMaskFilter.Blur.NORMAL));
             v.invalidate();
         }
         if(scroll&&active>=0&&active<expandedLyricViews.size()&&lyricScroll!=null){
