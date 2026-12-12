@@ -106,21 +106,26 @@ public class MainActivity extends Activity {
         View g3=new View(this);page.addView(g3,new LinearLayout.LayoutParams(1,dp(12)));
         page.addView(label(english?"YOUR MUSIC":"全部曲目",10,MUTED,true));
         list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(0x55252B32));list.setDividerHeight(dp(1));list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);list.setBackgroundColor(Color.TRANSPARENT);page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(16),dp(12),dp(16),dp(10));dock.setBackground(glassPanel());if(Build.VERSION.SDK_INT>=21){dock.setElevation(dp(12));}
+        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(12),dp(9),dp(12),dp(8));dock.setBackground(glassPanel());
+        if(Build.VERSION.SDK_INT>=21)dock.setElevation(dp(10));
         LinearLayout trackRow=new LinearLayout(this);trackRow.setGravity(Gravity.CENTER_VERTICAL);
-        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackgroundColor(PANEL2);trackRow.addView(cover,new LinearLayout.LayoutParams(dp(56),dp(56)));
-        LinearLayout trackMeta=new LinearLayout(this);trackMeta.setOrientation(1);trackMeta.setPadding(dp(12),0,0,0);
-        now=label("尚未播放",14,TEXT,true);TextView sub=label("NOW PLAYING",9,MUTED,true);trackMeta.addView(now);trackMeta.addView(sub);
+        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(9),0,0));
+        trackRow.addView(cover,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout trackMeta=new LinearLayout(this);trackMeta.setOrientation(1);trackMeta.setGravity(Gravity.CENTER_VERTICAL);trackMeta.setPadding(dp(11),0,dp(8),0);
+        now=label("尚未播放",13,TEXT,true);TextView sub=label("AURORA  ·  LOCAL AUDIO",9,MUTED,false);
+        trackMeta.addView(now);LinearLayout.LayoutParams subLp=new LinearLayout.LayoutParams(-1,-2);subLp.topMargin=dp(3);trackMeta.addView(sub,subLp);
         trackRow.addView(trackMeta,new LinearLayout.LayoutParams(0,-2,1));
-        play=label("▶",18,TEXT,true);play.setGravity(Gravity.CENTER);play.setBackground(shape(ACCENT,dp(23),0,0));play.setTextColor(BG);trackRow.addView(play,new LinearLayout.LayoutParams(dp(43),dp(43)));
+        TextView queueMini=label("☷",18,MUTED,true);queueMini.setGravity(Gravity.CENTER);queueMini.setOnClickListener(v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();expandedPage.post(()->showQueueMode());});
+        trackRow.addView(queueMini,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        play=label("▶",17,TEXT,true);play.setGravity(Gravity.CENTER);play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(BG);
+        trackRow.addView(play,new LinearLayout.LayoutParams(dp(42),dp(42)));
         play.setOnClickListener(v->toggle());trackRow.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});trackMeta.setOnClickListener(v->expandPlayer());dock.addView(trackRow);
-        seek=createSeek();dock.addView(seek,new LinearLayout.LayoutParams(-1,dp(22)));
+        seek=createSeek();LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(12));seekLp.topMargin=dp(3);dock.addView(seek,seekLp);
         LinearLayout foot=new LinearLayout(this);foot.setGravity(Gravity.CENTER_VERTICAL);
-        time=label("0:00  /  0:00",10,MUTED,true);
-        TextView importButton=label(english?"LRC  ＋":"导入歌词",10,ACCENT,true);importButton.setPadding(dp(10),dp(5),dp(3),dp(5));importButton.setOnClickListener(v->chooseLrc());
+        time=label("0:00  /  0:00",9,MUTED,true);
+        TextView importButton=label(english?"ADD LYRICS":"添加歌词",9,MUTED,true);importButton.setPadding(dp(10),dp(3),dp(2),dp(3));importButton.setOnClickListener(v->chooseLrc());
         foot.addView(time,new LinearLayout.LayoutParams(0,-2,1));foot.addView(importButton);dock.addView(foot);
-        lyric=label(english?"TAP TO OPEN PLAYER":"点击封面进入播放界面",9,MUTED,true);lyric.setGravity(Gravity.CENTER);lyric.setPadding(0,dp(5),0,0);dock.addView(lyric);
-        page.addView(new View(this),new LinearLayout.LayoutParams(1,dp(9)));page.addView(dock);
+        page.addView(new View(this),new LinearLayout.LayoutParams(1,dp(8)));page.addView(dock);
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         buildExpandedPlayer();
         setContentView(root);
@@ -152,7 +157,7 @@ public class MainActivity extends Activity {
         View shade=new View(this);shade.setBackgroundColor(0x88000000);expandedPage.addView(shade,new FrameLayout.LayoutParams(-1,-1));
         expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(0,0,0,dp(14));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(8),dp(18),dp(8));
-        TextView collapse=label("⌄",30,TEXT,false);collapse.setGravity(Gravity.CENTER);collapse.setOnClickListener(v->collapsePlayer());
+        TextView collapse=label("⌄",27,TEXT,false);collapse.setGravity(Gravity.CENTER);collapse.setOnClickListener(v->collapsePlayer());
         TextView heading=label("NOW PLAYING",9,MUTED,true);heading.setGravity(Gravity.CENTER);
         top.addView(collapse,new LinearLayout.LayoutParams(dp(44),dp(42)));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));top.addView(label("AURORA",10,MUTED,true));expandedContent.addView(top);
         FrameLayout hero=new FrameLayout(this);
@@ -203,7 +208,7 @@ public class MainActivity extends Activity {
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setPadding(dp(14),0,0,0);meta.setGravity(Gravity.CENTER_VERTICAL);
         meta.addView(label(index>=0?tracks.get(index).title:"尚未播放",16,TEXT,true));meta.addView(label(index>=0?tracks.get(index).artist:"本地音乐",12,MUTED,false));
         top.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        TextView back=label("返回",12,TEXT,true);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
+        TextView back=label("‹",27,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
         expandedLyricHint=label("LYRICS",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);expandedContent.addView(expandedLyricHint);
         expandedScroll=new ScrollView(this);expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         LinearLayout holder=new LinearLayout(this);holder.setGravity(Gravity.CENTER_VERTICAL);holder.setOrientation(1);holder.setPadding(dp(20),dp(16),dp(20),dp(20));
@@ -217,7 +222,7 @@ public class MainActivity extends Activity {
         lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(18),dp(20),dp(14));
         TextView back=label("‹",30,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);
-        TextView title=label("播放序列",18,TEXT,true);title.setPadding(dp(14),0,0,0);top.addView(title);expandedContent.addView(top);
+        TextView title=label("UP NEXT",10,MUTED,true);title.setPadding(dp(14),0,0,0);top.addView(title);expandedContent.addView(top);
         ScrollView scroll=new ScrollView(this);queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setPadding(dp(20),dp(8),dp(20),dp(20));
         for(int i=0;i<tracks.size();i++){final int p=i;Track t=tracks.get(i);TextView item=label((i==index?"Ⅱ   ":"")+" "+t.title+"\n      "+(t.artist==null?"未知艺术家":t.artist),14,i==index?ACCENT:TEXT,i==index);item.setPadding(dp(10),dp(12),dp(10),dp(12));item.setOnClickListener(v->{playTrack(p);showPlayerMode();});queueColumn.addView(item);}
         scroll.addView(queueColumn);expandedContent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -327,6 +332,13 @@ public class MainActivity extends Activity {
             for(int i=0;i<panel.getChildCount();i++){View row=panel.getChildAt(i);row.setAlpha(0f);row.setTranslationY(dp(7));row.animate().alpha(1f).translationY(0f).setStartDelay(i*28L).setDuration(170).start();}
         });
         dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawable(shape(palette==-1&&!isSystemDark()?0xFFF1F3F5:0xFF171C22,dp(24),0,0));
+            dialog.getWindow().setLayout(-1,-2);
+            dialog.getWindow().setGravity(Gravity.BOTTOM);
+            android.view.WindowManager.LayoutParams window=dialog.getWindow().getAttributes();
+            window.width=-1;window.height=-2;window.dimAmount=0.48f;dialog.getWindow().setAttributes(window);
+        }
     }
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(4),dp(13),dp(4),dp(13));
