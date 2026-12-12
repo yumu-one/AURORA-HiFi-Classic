@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private FrameLayout miniCoverFrame;
     private View glassSettingsPanel;
     private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3, miniBarHeightDp=64, miniCoverSizeDp=48, glassStrength=72;
+    private int immersiveFooterOffsetDp=0,immersiveInfoOffsetDp=0,immersiveInfoTextSize=27,immersiveInfoGapDp=7,immersiveFooterScale=104;
     private boolean lyricImmersive=false;
     private Runnable lyricImmersiveTask;
     private Uri backgroundUri;
@@ -181,6 +182,7 @@ public class MainActivity extends Activity {
         miniInfoGapDp=getPreferences(0).getInt("mini_info_gap",3);
         miniBarHeightDp=getPreferences(0).getInt("mini_bar_height",64);miniCoverSizeDp=getPreferences(0).getInt("mini_cover_size",48);
         glassStrength=getPreferences(0).getInt("glass_strength",72);
+        immersiveFooterOffsetDp=getPreferences(0).getInt("immersive_footer_offset",0);immersiveInfoOffsetDp=getPreferences(0).getInt("immersive_info_offset",0);immersiveInfoTextSize=getPreferences(0).getInt("immersive_info_size",27);immersiveInfoGapDp=getPreferences(0).getInt("immersive_info_gap",7);immersiveFooterScale=getPreferences(0).getInt("immersive_footer_scale",104);
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
         String savedBackground=getPreferences(0).getString("background_uri",null);
@@ -537,6 +539,7 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
         expandedFooter=buildSharedPlaybackFooter();
         expandedPage.addView(expandedFooter,footerLp);
+        applyImmersiveLayoutSettings();
         root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
         applyAccentToPlayerTree(expandedPage);
     }
@@ -1041,7 +1044,7 @@ public class MainActivity extends Activity {
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
-        addSettingRow(panel,"底栏与歌曲信息布局","高度、上下位置、字号与间距可调",()->showMiniLayoutSettings());
+        addSettingRow(panel,"沉浸封面布局","调整沉浸播放器底部控制栏与歌曲信息的位置、大小和间距",()->showImmersiveLayoutSettings());
         addSettingRow(panel,"模块背景高斯模糊","模糊底栏、本地文件、搜索与设置模块后方的背景",()->showGlassSettings());
         addSettingRow(panel,english?"Music folders":"音乐文件夹",selectedTrees.size()+" 个已添加",()->showFolderSettings());
         scroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
@@ -1191,6 +1194,70 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)nowArtist.getLayoutParams();
             lp.topMargin=dp(miniInfoGapDp);nowArtist.setLayoutParams(lp);
         }
+    }
+    private void applyImmersiveLayoutSettings(){
+        if(expandedFooter!=null){
+            expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp));
+            float scale=Math.max(1f,Math.min(1.15f,immersiveFooterScale/100f));
+            expandedFooter.setPivotX(expandedFooter.getWidth()>0?expandedFooter.getWidth()/2f:0f);
+            expandedFooter.setPivotY(expandedFooter.getHeight()>0?expandedFooter.getHeight():0f);
+            expandedFooter.setScaleX(scale);expandedFooter.setScaleY(scale);
+        }
+        if(expandedSongInfo!=null)expandedSongInfo.setTranslationY(dp(immersiveInfoOffsetDp));
+        if(expandedTitle!=null)expandedTitle.setTextSize(immersiveInfoTextSize);
+        if(expandedArtist!=null){
+            expandedArtist.setTextSize(Math.max(14,immersiveInfoTextSize-7));
+            if(expandedArtist.getLayoutParams() instanceof LinearLayout.LayoutParams){
+                LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)expandedArtist.getLayoutParams();
+                lp.topMargin=dp(immersiveInfoGapDp);expandedArtist.setLayoutParams(lp);
+            }
+        }
+    }
+    private void showImmersiveLayoutSettings(){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(8),dp(22),dp(8));
+        TextView footerPosLabel=label("",12,TEXT,true),footerScaleLabel=label("",12,TEXT,true);
+        TextView infoPosLabel=label("",12,TEXT,true),infoSizeLabel=label("",12,TEXT,true),infoGapLabel=label("",12,TEXT,true);
+        SeekBar footerPos=new SeekBar(this),footerScale=new SeekBar(this),infoPos=new SeekBar(this),infoSize=new SeekBar(this),infoGap=new SeekBar(this);
+        footerPos.setMax(24);footerPos.setProgress(immersiveFooterOffsetDp+12);
+        footerScale.setMax(15);footerScale.setProgress(Math.max(0,Math.min(15,immersiveFooterScale-100)));
+        infoPos.setMax(24);infoPos.setProgress(immersiveInfoOffsetDp+12);
+        infoSize.setMax(8);infoSize.setProgress(Math.max(0,Math.min(8,immersiveInfoTextSize-24)));
+        infoGap.setMax(12);infoGap.setProgress(Math.max(0,Math.min(12,immersiveInfoGapDp)));
+        Runnable refresh=()->{
+            footerPosLabel.setText("沉浸底栏上下位置："+(footerPos.getProgress()-12)+" dp");
+            footerScaleLabel.setText("沉浸底栏整体大小："+(100+footerScale.getProgress())+"%");
+            infoPosLabel.setText("歌曲信息上下位置："+(infoPos.getProgress()-12)+" dp");
+            infoSizeLabel.setText("歌曲信息字号："+(24+infoSize.getProgress())+" sp");
+            infoGapLabel.setText("歌名与歌手间距："+infoGap.getProgress()+" dp");
+        };
+        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){refresh.run();}
+        };
+        footerPos.setOnSeekBarChangeListener(listener);footerScale.setOnSeekBarChangeListener(listener);
+        infoPos.setOnSeekBarChangeListener(listener);infoSize.setOnSeekBarChangeListener(listener);infoGap.setOnSeekBarChangeListener(listener);
+        box.addView(footerPosLabel);box.addView(footerPos);box.addView(footerScaleLabel);box.addView(footerScale);
+        box.addView(infoPosLabel);box.addView(infoPos);box.addView(infoSizeLabel);box.addView(infoSize);box.addView(infoGapLabel);box.addView(infoGap);refresh.run();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("沉浸封面布局").setView(box)
+            .setPositiveButton("应用",null).setNegativeButton("取消",null).setNeutralButton("恢复默认",null).create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                immersiveFooterOffsetDp=footerPos.getProgress()-12;immersiveFooterScale=100+footerScale.getProgress();
+                immersiveInfoOffsetDp=infoPos.getProgress()-12;immersiveInfoTextSize=24+infoSize.getProgress();immersiveInfoGapDp=infoGap.getProgress();
+                getPreferences(0).edit().putInt("immersive_footer_offset",immersiveFooterOffsetDp).putInt("immersive_footer_scale",immersiveFooterScale)
+                    .putInt("immersive_info_offset",immersiveInfoOffsetDp).putInt("immersive_info_size",immersiveInfoTextSize).putInt("immersive_info_gap",immersiveInfoGapDp).apply();
+                applyImmersiveLayoutSettings();dialog.dismiss();
+            });
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                footerPos.setProgress(12);footerScale.setProgress(4);infoPos.setProgress(12);infoSize.setProgress(3);infoGap.setProgress(7);refresh.run();
+                immersiveFooterOffsetDp=0;immersiveFooterScale=104;immersiveInfoOffsetDp=0;immersiveInfoTextSize=27;immersiveInfoGapDp=7;
+                getPreferences(0).edit().putInt("immersive_footer_offset",0).putInt("immersive_footer_scale",104)
+                    .putInt("immersive_info_offset",0).putInt("immersive_info_size",27).putInt("immersive_info_gap",7).apply();
+                applyImmersiveLayoutSettings();
+            });
+        });
+        dialog.show();
     }
     private void showMiniLayoutSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(8),dp(22),dp(8));
