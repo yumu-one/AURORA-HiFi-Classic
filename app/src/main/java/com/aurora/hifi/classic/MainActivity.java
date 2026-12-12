@@ -377,9 +377,9 @@ public class MainActivity extends Activity {
         lyricsAction.setBackground(shape(PANEL,dp(22),0x334A5662,1));queueAction.setBackground(shape(PANEL,dp(22),0x334A5662,1));
         actions.addView(lyricsAction,new LinearLayout.LayoutParams(0,dp(44),1));View spacer=new View(this);actions.addView(spacer,new LinearLayout.LayoutParams(dp(10),1));actions.addView(queueAction,new LinearLayout.LayoutParams(0,dp(44),1));expandedContent.addView(actions);
         lyricsAction.setOnClickListener(v->showLyricMode());queueAction.setOnClickListener(v->showQueueMode());
-        expandedLyricHint=label("LYRICS PREVIEW",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);
-        expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
-        expandedContent.addView(expandedLyricHint);expandedContent.addView(expandedLyricColumn);
+        // The default expanded player is artwork-only; lyrics are shown only in lyric mode.
+        expandedLyricHint=null;
+        expandedLyricColumn=null;
         queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setVisibility(View.GONE);expandedContent.addView(queueColumn);
         controls.setVisibility(View.GONE);
         actions.setVisibility(View.GONE);
@@ -522,7 +522,7 @@ public class MainActivity extends Activity {
         if(expandedPage!=null)applyAccentToPlayerTree(expandedPage);
     }
     private void showPlayerMode(){
-        lyricMode=false;
+        lyricMode=false;expandedSubMode=0;
         root.removeView(expandedPage);
         buildExpandedPlayer();
         expandedPage.setVisibility(View.VISIBLE);
@@ -590,6 +590,7 @@ public class MainActivity extends Activity {
         expandedArtist.setText(playbackQueue.getCurrentTrack()!=null&&playbackQueue.getCurrentTrack().artist!=null?playbackQueue.getCurrentTrack().artist:"本地音乐");
         expandedCover.setImageDrawable(cover==null?null:cover.getDrawable());
         if(backgroundUri!=null)expandedBackground.setImageDrawable(backgroundImage==null?null:backgroundImage.getDrawable());else if(currentArtworkBackdrop!=null)expandedBackground.setImageBitmap(currentArtworkBackdrop);
+        if(expandedSubMode!=1||expandedLyricColumn==null)return;
         expandedLyricColumn.removeAllViews();expandedLyricViews.clear();
         if(lyrics.isEmpty()){TextView empty=label("暂无同步歌词\n导入同名 .lrc 文件或手动载入",13,MUTED,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(30),0,dp(30));expandedLyricColumn.addView(empty);return;}
         for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.CENTER);line.setPadding(dp(8),dp(11),dp(8),dp(11));expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
