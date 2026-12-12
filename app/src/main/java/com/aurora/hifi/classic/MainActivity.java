@@ -258,16 +258,12 @@ public class MainActivity extends Activity {
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(7),dp(7),dp(7),dp(7));
         nav.setBackground(shape(palette==-1&&!isSystemDark()?0xDCE8EAED:0xB9232930,dp(30),0x335C6671,1));
         LinearLayout home=navItem("home",english?"Home":"首页",true);
-        LinearLayout library=navItem("library",english?"Library":"音乐库",false);
         LinearLayout settingsTab=navItem("settings",english?"Settings":"设置",false);
-        LinearLayout playlist=navItem("queue",english?"Playlists":"歌单",false);
         LinearLayout searchTab=navItem("search",english?"Search":"搜索",false);
-        LinearLayout[] tabs={home,library,settingsTab,playlist,searchTab};
+        LinearLayout[] tabs={home,settingsTab,searchTab};
         for(LinearLayout tab:tabs)nav.addView(tab,new LinearLayout.LayoutParams(0,dp(64),1));
         home.setOnClickListener(v->{list.setSelection(0);});
-        library.setOnClickListener(v->{list.setSelection(0);});
         settingsTab.setOnClickListener(v->showSettings());
-        playlist.setOnClickListener(v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();handler.postDelayed(()->showQueueMode(),480);});
         searchTab.setOnClickListener(v->{search.requestFocus();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
         LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);navLp.topMargin=dp(8);bottom.addView(nav,navLp);
         page.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
