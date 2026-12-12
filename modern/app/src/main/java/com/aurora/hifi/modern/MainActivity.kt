@@ -85,8 +85,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AuroraHome(tracks: List<AudioTrack>, onScan: () -> Unit) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(query, tracks.size) {
-        tracks.filter { "${it.title} ${it.artist} ${it.album}".contains(query, true) }
+    val trackSnapshot = tracks.toList()
+    val filtered = remember(query, trackSnapshot) {
+        trackSnapshot.filter { "${it.title} ${it.artist} ${it.album}".contains(query, true) }
     }
     Scaffold(containerColor = Ink, bottomBar = {
         NavigationBar(containerColor = Panel, contentColor = Silver) {
