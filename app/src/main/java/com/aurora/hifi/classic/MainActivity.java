@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
         root=new FrameLayout(this);
         backgroundImage=new ImageView(this);backgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(backgroundImage,new FrameLayout.LayoutParams(-1,-1));
-        View scrim=new View(this);scrim.setBackgroundColor(palette==-1&&!isSystemDark()?0x22FFFFFF:0xA8000000);root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+        View scrim=new View(this);scrim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:(palette==-1&&!isSystemDark()?0x22FFFFFF:0xA8000000));root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(10),dp(18),dp(8));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);
@@ -470,10 +470,10 @@ public class MainActivity extends Activity {
         artworkZoomProgress=0f;
         expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
-        View dim=new View(this);dim.setBackgroundColor(0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
+        View dim=new View(this);dim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         expandedBackdropTint=new View(this);
         // No second opaque color wash: the cover's own alpha mask reveals the palette backdrop. 
-        expandedBackdropTint.setBackgroundColor(0x14071327);
+        expandedBackdropTint.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:0x14071327);
         expandedPage.addView(expandedBackdropTint,new FrameLayout.LayoutParams(-1,-1));
         // The lower player surface grows behind the artwork as it is pulled open.
         // A user-selected background remains untouched; only the default artwork
