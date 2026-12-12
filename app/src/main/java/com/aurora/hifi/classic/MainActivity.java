@@ -70,7 +70,22 @@ public class MainActivity extends Activity {
     private TextView miniHiResBadge, expandedHiResBadge;
     private boolean currentTrackHiRes=false;
     private static final class AudioInfo { final String display; final boolean hiRes; AudioInfo(String d,boolean h){display=d;hiRes=h;} }
-    // Locally drawn Apple Music-inspired outline controls.
+    // The cover itself fades through alpha, revealing the artwork-derived backdrop beneath it.
+    private final class ArtworkFadeImageView extends ImageView {
+        private final android.graphics.Paint maskPaint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        ArtworkFadeImageView(){super(MainActivity.this);}
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            int w=getWidth(),h=getHeight();if(w<=0||h<=0){super.onDraw(canvas);return;}
+            int layer=canvas.saveLayer(0,0,w,h,null);
+            super.onDraw(canvas);
+            maskPaint.setShader(new android.graphics.LinearGradient(0,h*0.70f,0,h,0xFFFFFFFF,0x00FFFFFF,android.graphics.Shader.TileMode.CLAMP));
+            maskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+            canvas.drawRect(0,0,w,h,maskPaint);
+            maskPaint.setXfermode(null);maskPaint.setShader(null);
+            canvas.restoreToCount(layer);
+        }
+    }
+    // Locally drawn Apple Music-style filled transport and bottom navigation glyphs.
     private final class AppleStyleIcon extends TextView {
         private String glyph;
         private final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -80,15 +95,34 @@ public class MainActivity extends Activity {
             float side=Math.min(getWidth(),getHeight())*.58f;if(side<=0)return;c.save();c.translate((getWidth()-side)/2,(getHeight()-side)/2);c.scale(side/24f,side/24f);
             ink.setColor(getCurrentTextColor());ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.9f);android.graphics.Path p=new android.graphics.Path();
             switch(glyph){
-                case "play":ink.setStyle(android.graphics.Paint.Style.FILL);p.moveTo(7,4);p.lineTo(20,12);p.lineTo(7,20);p.close();c.drawPath(p,ink);break;
-                case "pause":ink.setStyle(android.graphics.Paint.Style.FILL);c.drawRoundRect(5,4,9,20,1,1,ink);c.drawRoundRect(15,4,19,20,1,1,ink);break;
-                case "previous":c.drawLine(5,4,5,20,ink);p.moveTo(19,4);p.lineTo(9,12);p.lineTo(19,20);c.drawPath(p,ink);break;
-                case "next":c.drawLine(19,4,19,20,ink);p.moveTo(5,4);p.lineTo(15,12);p.lineTo(5,20);c.drawPath(p,ink);break;
+                case "play":ink.setStyle(android.graphics.Paint.Style.FILL);p.moveTo(6,3);p.lineTo(21,12);p.lineTo(6,21);p.close();c.drawPath(p,ink);break;
+                case "pause":ink.setStyle(android.graphics.Paint.Style.FILL);c.drawRoundRect(4,2,9,22,1.5f,1.5f,ink);c.drawRoundRect(15,2,20,22,1.5f,1.5f,ink);break;
+                case "previous":case "next":{
+                    ink.setStyle(android.graphics.Paint.Style.FILL);
+                    boolean back="previous".equals(glyph);
+                    if(back){p.moveTo(11,3);p.lineTo(1,12);p.lineTo(11,21);p.close();c.drawPath(p,ink);p.reset();p.moveTo(23,3);p.lineTo(13,12);p.lineTo(23,21);p.close();c.drawPath(p,ink);}
+                    else{p.moveTo(1,3);p.lineTo(11,12);p.lineTo(1,21);p.close();c.drawPath(p,ink);p.reset();p.moveTo(13,3);p.lineTo(23,12);p.lineTo(13,21);p.close();c.drawPath(p,ink);}
+                    break;
+                }
                 case "shuffle":p.moveTo(3,7);p.cubicTo(9,7,14,17,20,17);p.moveTo(16,13);p.lineTo(20,17);p.lineTo(16,21);p.moveTo(3,17);p.cubicTo(9,17,14,7,20,7);p.moveTo(16,3);p.lineTo(20,7);p.lineTo(16,11);c.drawPath(p,ink);break;
                 case "repeat":case "repeat-one":p.moveTo(17,3);p.lineTo(21,7);p.lineTo(17,11);p.moveTo(21,7);p.lineTo(6,7);p.quadTo(3,7,3,10);p.lineTo(3,12);p.moveTo(7,21);p.lineTo(3,17);p.lineTo(7,13);p.moveTo(3,17);p.lineTo(18,17);p.quadTo(21,17,21,14);p.lineTo(21,12);c.drawPath(p,ink);if("repeat-one".equals(glyph)){ink.setStyle(android.graphics.Paint.Style.FILL);ink.setTextSize(8);c.drawText("1",9,14,ink);}break;
-                case "queue":c.drawRoundRect(3,3,17,21,2,2,ink);c.drawLine(7,8,13,8,ink);c.drawLine(7,12,13,12,ink);c.drawLine(7,16,11,16,ink);c.drawLine(19,7,22,7,ink);c.drawLine(19,12,22,12,ink);c.drawLine(19,17,22,17,ink);break;
-                case "lyrics":c.drawRoundRect(3,3,21,21,2,2,ink);c.drawLine(7,8,17,8,ink);c.drawLine(7,12,17,12,ink);c.drawLine(7,16,14,16,ink);break;
-                case "route":c.drawCircle(12,12,8.5f,ink);c.drawCircle(12,12,3,ink);break;
+                case "queue":{
+                    ink.setStyle(android.graphics.Paint.Style.FILL);
+                    for(int y:new int[]{5,12,19})c.drawCircle(3.5f,y,1.7f,ink);
+                    ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(2.5f);
+                    for(int y:new int[]{5,12,19})c.drawLine(8, y,22,y,ink);
+                    break;
+                }
+                case "lyrics":{
+                    ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(2.1f);
+                    p.moveTo(5,3);p.lineTo(19,3);p.quadTo(22,3,22,6);p.lineTo(22,15);p.quadTo(22,18,19,18);p.lineTo(12,18);p.lineTo(7,22);p.lineTo(7,18);p.lineTo(5,18);p.quadTo(2,18,2,15);p.lineTo(2,6);p.quadTo(2,3,5,3);c.drawPath(p,ink);
+                    ink.setStyle(android.graphics.Paint.Style.FILL);ink.setTextSize(8);ink.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));c.drawText("“",6.5f,13,ink);c.drawText("”",13.5f,13,ink);break;
+                }
+                case "route":{
+                    ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(2.0f);
+                    c.drawArc(3,2,21,20,215,110,false,ink);c.drawArc(6,5,18,17,215,110,false,ink);c.drawArc(9,8,15,14,215,110,false,ink);
+                    ink.setStyle(android.graphics.Paint.Style.FILL);p.moveTo(12,13);p.lineTo(4,22);p.lineTo(20,22);p.close();c.drawPath(p,ink);break;
+                }
                 case "heart":case "heart-filled":p.moveTo(12,20);p.cubicTo(10,18,3,13,3,8);p.cubicTo(3,3,9,2,12,7);p.cubicTo(15,2,21,3,21,8);p.cubicTo(21,13,14,18,12,20);if("heart-filled".equals(glyph))ink.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(p,ink);break;
                 case "more":ink.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(5,12,1.8f,ink);c.drawCircle(12,12,1.8f,ink);c.drawCircle(19,12,1.8f,ink);break;
                 case "home":p.moveTo(3,11);p.lineTo(12,3);p.lineTo(21,11);p.moveTo(6,10);p.lineTo(6,21);p.lineTo(18,21);p.lineTo(18,10);c.drawPath(p,ink);break;
@@ -348,22 +382,16 @@ public class MainActivity extends Activity {
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
         View dim=new View(this);dim.setBackgroundColor(0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         expandedBackdropTint=new View(this);
-        expandedBackdropTint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x00000000,0x18202B43,0xA817243D,0xF20D172B}));
+        // No second opaque color wash: the cover's own alpha mask reveals the palette backdrop. 
+        expandedBackdropTint.setBackgroundColor(0x14071327);
         expandedPage.addView(expandedBackdropTint,new FrameLayout.LayoutParams(-1,-1));
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(0,0,0,dp(190));
         // Halcyon-style immersive artwork: the album image starts at the very top edge,
         // spans the display width, and softly dissolves into the player surface below.
         FrameLayout artworkFrame=new FrameLayout(this);
-        expandedCover=new ImageView(this);expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        expandedCover=new ArtworkFadeImageView();expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
-        View artworkFade=new View(this);
-        android.graphics.drawable.GradientDrawable fade=new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x000B0D10,0x000B0D10,0x660B0D10,BG});
-        artworkFade.setBackground(fade);
-        artworkFrame.addView(artworkFade,new FrameLayout.LayoutParams(-1,-1));
         expandedHiResBadge=createHiResBadge(true);
         FrameLayout.LayoutParams hiResLp=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.BOTTOM);
         hiResLp.setMargins(0,0,dp(20),dp(26));artworkFrame.addView(expandedHiResBadge,hiResLp);
@@ -1173,8 +1201,8 @@ public class MainActivity extends Activity {
         if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(0xFFF4F6FA);}
         if(now!=null)now.setTextColor(ACCENT);
         if(nowArtist!=null)nowArtist.setTextColor(softAccent);
-        if(expandedTitle!=null)expandedTitle.setTextColor(0xFFF4F5F8);
-        if(expandedArtist!=null)expandedArtist.setTextColor(0xFFB8C0CC);
+        if(expandedTitle!=null)expandedTitle.setTextColor(ACCENT);
+        if(expandedArtist!=null)expandedArtist.setTextColor(softAccent);
         if(expandedLyricHint!=null)expandedLyricHint.setTextColor(ACCENT);
         if(cover!=null)cover.setBackground(shape(PANEL2,dp(11),0,0));
         if(expandedCover!=null)expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
@@ -1185,7 +1213,8 @@ public class MainActivity extends Activity {
         }
         if(expandedSeek!=null&&Build.VERSION.SDK_INT>=21){
             android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(ACCENT);
-            expandedSeek.setProgressTintList(tint);expandedSeek.setThumbTintList(tint);
+            expandedSeek.setProgressTintList(tint);
+            expandedSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(0x00FFFFFF));
         }
         if(expandedPage!=null)applyAccentToPlayerTree(expandedPage);
     }
