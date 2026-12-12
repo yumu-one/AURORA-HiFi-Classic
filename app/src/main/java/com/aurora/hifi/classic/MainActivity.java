@@ -120,12 +120,14 @@ public class MainActivity extends Activity {
     }
 
     private android.graphics.drawable.Drawable glassPanel(){
+        boolean light=palette==-1&&!isSystemDark();
+        // Neutral smoked glass: avoid near-white in light mode and near-black in dark mode.
         GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            palette==-1&&!isSystemDark()
-                ?new int[]{0xEFFFFFFF,0xDDF1F4F7,0xE6FFFFFF}
-                :new int[]{0xD92B333C,0xD21A2027,0xE61A2027});
-        glass.setCornerRadius(dp(23));
-        glass.setStroke(dp(1),palette==-1&&!isSystemDark()?0xCFFFFFFF:0x66FFFFFF);
+            light
+                ?new int[]{0xC9D2D8DE,0xBFC0C9D1,0xC9D2D8DE}
+                :new int[]{0xC04A535D,0xB83B444E,0xC04A535D});
+        glass.setCornerRadius(dp(21));
+        glass.setStroke(dp(1),light?0x66717C87:0x667F8A96);
         return glass;
     }
 
