@@ -1,62 +1,89 @@
 # AURORA Hi-Fi — Classic
 
-Local Hi-Fi music player for Android 7.0+ (API 24+).
+面向 Android 7.0 及以上版本（API 24+）的本地 Hi-Fi 音乐播放器。
 
-## Current Classic build
-Version 0.15.0 — Android 7.0+ compatibility baseline and Halcyon-inspired Java UI rebuild.
-- Tap or long-press the compact cover to expand it into the full-screen player with a cover-led reveal animation.
-- Full synchronized LRC lyrics with active-line emphasis and automatic scrolling.
-- Select a local image as the player background; the image URI and blur setting persist across launches.
-- Adjustable background blur, processed on a downscaled bitmap for legacy Android compatibility, with a dark readability overlay.
-- Add and combine multiple SAF music folders; remove individual folders or clear the folder list. Duplicate tracks are filtered during combined scans.\n- Settings redesigned as compact grouped rows showing current preferences.\n- Background image crop editor supports drag-to-position and pinch-to-zoom; applies a portrait crop before blur processing.\n- Existing local library scan, embedded cover art and manual/sidecar LRC import remain available.
-- UI direction: restrained reference-audio instrument styling; fewer decorative cards and gradients.
+## 当前 Classic 版本
 
-## Compatibility and audio limitations
-Minimum SDK 24; compile SDK 33; target SDK 30; Java 8; Android Gradle Plugin 7.4.2; Gradle 7.5.1; JDK 11.
-Playback still uses Android MediaPlayer. This build does not yet implement a foreground playback service, notification/media-session controls, DSP processing, USB-exclusive output or verified bit-perfect playback. USB DAC capabilities and device-specific behavior require physical testing. Build success is not equivalent to device validation.
+**版本：0.15.0**
 
-## Build
-GitHub Actions builds a debug APK on pushes to main/master and manual workflow dispatch.
+当前版本以 Halcyon 的界面风格为参考，使用 Java 和 Android 原生 View 重构播放器界面。
 
+- 点击或长按迷你播放器封面，可通过封面展开动画进入完整播放界面。
+- 支持 LRC 歌词同步显示、高亮当前歌词行并自动滚动。
+- 支持选择本地图片作为播放器背景，并保存图片 URI 和模糊设置。
+- 支持调整背景模糊程度；为兼容较旧的 Android 设备，模糊处理使用缩小后的位图，并叠加暗色遮罩以保证文字清晰。
+- 支持通过系统文件选择器（SAF）添加多个音乐文件夹，也可以单独移除文件夹或清空文件夹列表。
+- 扫描多个文件夹时会过滤重复歌曲。
+- 设置页面采用分组列表布局，并显示当前设置项的状态。
+- 背景图片支持自定义裁剪，可拖动调整位置、双指缩放；裁剪后再进行模糊处理。
+- 保留本地音乐扫描、内嵌专辑封面读取，以及手动导入 LRC 文件和同名歌词文件的功能。
 
-## Version 0.8.0 motion
-- Full-screen player expands and collapses with restrained fade, vertical translation and scale transitions.
-- Back navigation from the expanded player uses the same animated collapse path, providing a predictive-return-style preview while retaining Android 4.4 compatibility.
-- Active lyric emphasis animates scale and opacity; the lyric list fades/slides in and smoothly scrolls to the active line.
-- Settings panel and setting rows use short staggered entrance and press feedback animations.
-- Motion is implemented with platform ViewPropertyAnimator APIs; no AndroidX dependency or newer-only animation API is required.
+## 兼容性与音频功能说明
 
+- **最低系统版本：** Android 7.0（API 24）
+- **Compile SDK：** 33
+- **Target SDK：** 30
+- **开发语言：** Java 8
+- **Android Gradle Plugin：** 7.4.2
+- **Gradle：** 7.5.1
+- **JDK：** 11
 
-## Version 0.9.0
-- Fixes loading and reopening cropped background images by handling both `content://` and app-private `file://` URIs.
-- Adds bounded image decoding to avoid oversized bitmap allocation and clearer image-read errors.
-- Default color profile follows the device light/dark appearance; the four manual color profiles remain selectable.
-- Applies a restrained product-specific design review inspired by the Unslop project, without adding runtime dependencies.
+当前播放功能仍基于 Android MediaPlayer。以下功能尚未实现或尚未经过实际设备验证：
 
+- 前台播放服务
+- 通知栏及系统媒体会话控制
+- DSP 音频处理
+- USB 独占输出
+- 已验证的 Bit-perfect（位完美）播放
 
-## Version 0.12.0
-- Rebuilds the expanded player around a full-width 4:3 album-cover hero, with title and artist aligned at the lower-left.
-- Places the seek bar, elapsed/total time and detected audio container, sample rate and channel count beneath the cover.
-- Centers previous, play/pause and next controls in one row.
-- Adds separate Lyrics and Play Queue destinations.
-- Lyrics mode moves the cover to the upper-left beside track metadata; the active line is enlarged and emphasized while surrounding lines progressively soften.
-- The mini-player cover can be tapped or long-pressed. Expansion animates an image overlay from the thumbnail into the large cover area.
-- Audio format details are read from the Android MediaExtractor when the selected file exposes them. Bit depth is shown as unavailable when the platform does not report it; it is not guessed.
+USB DAC 的实际能力和设备兼容性需要在真实设备上测试。**构建成功不代表所有设备上的功能均已验证。**
 
+## 构建方式
 
-## Version 0.14.0
-- Raises the minimum supported Android version from Android 4.4 (API 19) to Android 7.0 Nougat (API 24).
-- Keeps the Classic application implemented in Java and platform Views; no Compose migration is introduced.
-- This allows the UI implementation to rely on newer platform behavior while preserving a lightweight legacy-compatible architecture.
+项目配置了 GitHub Actions。在向 `main` 或 `master` 分支推送代码，以及手动触发工作流时，会自动构建 Debug APK。
 
+## 版本更新记录
 
-### 0.14.0 — Halcyon-inspired player refinement
-- Refined the album-cover opening morph: the artwork expands from the mini-player cover into the 4:3 player hero with a rounded-to-square outline transition.
-- Mini-player metadata now shows artist and album details instead of a static placeholder.
-- Kept the implementation in Java native Views with Android 7.0 (API 24) as the minimum supported version.
+### 0.8.0 — 动画与交互优化
 
+- 完整播放界面的展开和收起加入淡入淡出、垂直位移及缩放过渡。
+- 从完整播放界面返回时使用对应的反向动画，在兼容 Android 4.4 的同时提供接近预测式返回的视觉效果。
+- 当前歌词行加入缩放和透明度动画；歌词列表支持淡入、滑入，并自动平滑滚动至当前行。
+- 设置面板和设置项加入简短的依次入场动画及按压反馈。
+- 动画使用 Android 平台的 ViewPropertyAnimator API 实现，不依赖 AndroidX 或较新版本专属的动画接口。
 
-### 0.15.0 — Halcyon visual rebuild
-- Rebuilt the library landing page with a compact top bar, pill search field, album-art-first song list, mini-player dock and floating capsule navigation.
-- Reworked the expanded player around a square album-art canvas, centered transport controls, playback progress and separate lyrics / queue destinations.
-- Kept playback, folder import, metadata extraction and LRC parsing in the existing Java implementation; minimum Android version remains API 24.
+### 0.9.0 — 稳定性与外观调整
+
+- 修复裁剪后的背景图片加载及重新打开问题，支持处理 `content://` 和应用私有 `file://` URI。
+- 增加有尺寸限制的图片解码，降低超大位图造成内存问题的风险，并完善图片读取错误提示。
+- 默认配色跟随设备的浅色/深色外观，同时保留四种手动配色方案。
+- 参考 Unslop 项目的设计理念调整界面，减少模板化装饰，不增加运行时依赖。
+
+### 0.12.0 — 播放器与歌词页面调整
+
+- 完整播放界面采用横向铺满的 4:3 专辑封面区域，歌曲名称和歌手信息放置在封面左下方。
+- 封面下方显示播放进度、当前时间、总时长，以及可读取到的音频容器、采样率和声道信息。
+- 上一首、播放/暂停、下一首按钮居中排列。
+- 增加独立的歌词页面和播放队列页面。
+- 歌词页面将封面放在左上区域，并在旁边显示歌曲信息；当前歌词行放大突出显示，周围歌词逐渐弱化。
+- 点击或长按迷你播放器封面均可展开；封面图像会从缩略图位置过渡到完整播放界面。
+- 音频格式信息通过 Android MediaExtractor 读取。若系统无法提供位深信息，则显示为未知，不会猜测或伪造数据。
+
+### 0.14.0 — 提升最低系统版本
+
+- 最低支持版本从 Android 4.4（API 19）提升至 Android 7.0 Nougat（API 24）。
+- Classic 继续使用 Java 和 Android 原生 View 开发，不迁移至 Jetpack Compose。
+- 在保持轻量原生架构的前提下，允许界面使用较新的 Android 平台能力。
+
+### 0.14.0 — 参考 Halcyon 的播放器界面优化
+
+- 优化专辑封面展开动画：封面从迷你播放器位置放大至 4:3 播放区域，并加入圆角到方形的轮廓过渡。
+- 迷你播放器显示歌手和专辑信息，不再使用静态占位内容。
+- 继续使用 Java 原生 View，最低系统版本保持 Android 7.0（API 24）。
+
+### 0.15.0 — Halcyon 风格界面重构
+
+- 重构音乐库首页，采用紧凑顶部栏、胶囊形搜索框、以专辑封面为主的歌曲列表、迷你播放器栏和悬浮胶囊导航。
+- 调整完整播放界面，采用方形专辑封面区域、居中的播放控制、进度信息，以及独立的歌词和播放队列入口。
+- 播放、文件夹导入、媒体信息读取和 LRC 歌词解析仍由现有 Java 实现提供支持。
+- 最低支持系统版本保持 Android 7.0（API 24）。
