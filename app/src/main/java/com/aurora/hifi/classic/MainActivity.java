@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         english=getPreferences(0).getBoolean("english",false);
-        palette=getPreferences(0).getInt("palette",0);
+        palette=getPreferences(0).getInt("palette",-1);
         blurAmount=getPreferences(0).getInt("background_blur",16);
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
@@ -205,17 +205,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean isSystemDark(){
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            != android.content.res.Configuration.UI_MODE_NIGHT_NO;
+    }
+    private String paletteName(){
+        if(palette==-1)return "跟随系统";
+        String[] names={"曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"};
+        return names[Math.max(0,Math.min(3,palette))];
+    }
     private void applyPalette(){
-        if(palette==1){BG=0xFF101820;PANEL=0xFF1B2935;PANEL2=0xFF26394A;ACCENT=0xFF79C7D8;}
+        if(palette==-1){
+            if(isSystemDark()){BG=0xFF0B0D10;PANEL=0xFF15191E;PANEL2=0xFF1D232A;TEXT=0xFFF0F2F4;MUTED=0xFF929BA5;ACCENT=0xFFD4DCE4;}
+            else{BG=0xFFF2F3F4;PANEL=0xFFFFFFFF;PANEL2=0xFFE6E9EC;TEXT=0xFF20252A;MUTED=0xFF68727C;ACCENT=0xFF465563;}
+        }else if(palette==1){BG=0xFF101820;PANEL=0xFF1B2935;PANEL2=0xFF26394A;ACCENT=0xFF79C7D8;}
         else if(palette==2){BG=0xFF171014;PANEL=0xFF251820;PANEL2=0xFF35212C;ACCENT=0xFFE6A0B8;}
         else if(palette==3){BG=0xFF10170F;PANEL=0xFF1B2819;PANEL2=0xFF293A25;ACCENT=0xFFB7D98B;}
         else{BG=0xFF0B0D10;PANEL=0xFF15191E;PANEL2=0xFF1D232A;ACCENT=0xFFD4DCE4;}
     }
     private void showSettings(){
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(22),dp(8),dp(22),dp(12));panel.setBackgroundColor(0xFF12171C);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(22),dp(8),dp(22),dp(12));panel.setBackgroundColor(palette==-1&&!isSystemDark()?0xFFF2F3F4:0xFF12171C);
         TextView heading=label(english?"PREFERENCES":"播放器设置",10,ACCENT,true);heading.setPadding(0,dp(8),0,dp(12));panel.addView(heading);
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
-        addSettingRow(panel,english?"Color profile":"颜色主题",new String[]{"曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"}[palette],()->showPaletteSettings());
+        addSettingRow(panel,english?"Color profile":"颜色主题",paletteName(),()->showPaletteSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
@@ -231,7 +243,7 @@ public class MainActivity extends Activity {
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(12),dp(11),dp(12),dp(11));
         TextView name=label(title,14,TEXT,true),value=label(detail,11,MUTED,false);value.setPadding(0,dp(4),0,0);row.addView(name);row.addView(value);
-        row.setBackground(shape(0xFF171D23,dp(3),0xFF28313A,1));
+        row.setBackground(shape(palette==-1&&!isSystemDark()?0xFFFFFFFF:0xFF171D23,dp(3),palette==-1&&!isSystemDark()?0xFFD5DADF:0xFF28313A,1));
         row.setOnClickListener(v->{v.animate().alpha(0.72f).setDuration(65).withEndAction(()->{v.animate().alpha(1f).setDuration(100).start();action.run();}).start();});
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);panel.addView(row,lp);
     }
@@ -242,17 +254,38 @@ public class MainActivity extends Activity {
     }
     private void saveMusicFolders(){StringBuilder value=new StringBuilder();for(Uri u:selectedTrees){if(value.length()>0)value.append((char)10);value.append(u.toString());}getPreferences(0).edit().putString("music_trees",value.toString()).apply();}
     private void showLanguageSettings(){final String[] a={"简体中文","English"};new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
-    private void showPaletteSettings(){final String[] names={"曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"};new android.app.AlertDialog.Builder(this).setTitle("颜色主题").setSingleChoiceItems(names,palette,(d,w)->{palette=w;getPreferences(0).edit().putInt("palette",palette).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
+    private void showPaletteSettings(){final String[] names={"跟随系统","曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"};new android.app.AlertDialog.Builder(this).setTitle("颜色主题").setSingleChoiceItems(names,palette+1,(d,w)->{palette=w-1;getPreferences(0).edit().putInt("palette",palette).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
     private void showBlurSettings(){final SeekBar b=new SeekBar(this);b.setMax(28);b.setProgress(blurAmount);LinearLayout box=new LinearLayout(this);box.setPadding(dp(22),dp(12),dp(22),dp(4));box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("背景模糊强度").setView(box).setPositiveButton("应用",(d,w)->{blurAmount=b.getProgress();getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();if(expandedPage.getVisibility()==View.VISIBLE)expandedBackground.setImageDrawable(backgroundImage.getDrawable());}).setNegativeButton("取消",null).setNeutralButton("恢复默认", (d,w)->{blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).show();}
-    private void recropBackground(){if(backgroundUri==null){chooseBackground();return;}try{InputStream in=getContentResolver().openInputStream(backgroundUri);Bitmap bitmap=BitmapFactory.decodeStream(in);if(in!=null)in.close();if(bitmap!=null)showCropEditor(bitmap);}catch(Exception e){chooseBackground();}}
+    private InputStream openBackgroundStream(Uri uri)throws IOException{
+        if("file".equalsIgnoreCase(uri.getScheme()))return new java.io.FileInputStream(new java.io.File(uri.getPath()));
+        return getContentResolver().openInputStream(uri);
+    }
+    private Bitmap decodeBackgroundUri(Uri uri,int maxWidth,int maxHeight)throws IOException{
+        BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+        InputStream in=openBackgroundStream(uri);try{BitmapFactory.decodeStream(in,null,bounds);}finally{if(in!=null)in.close();}
+        if(bounds.outWidth<=0||bounds.outHeight<=0)throw new IOException("Unsupported image");
+        BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=1;
+        while(bounds.outWidth/opts.inSampleSize>maxWidth||bounds.outHeight/opts.inSampleSize>maxHeight)opts.inSampleSize*=2;
+        InputStream data=openBackgroundStream(uri);try{return BitmapFactory.decodeStream(data,null,opts);}finally{if(data!=null)data.close();}
+    }
+    private void recropBackground(){if(backgroundUri==null){chooseBackground();return;}try{Bitmap bitmap=decodeBackgroundUri(backgroundUri,2400,3600);if(bitmap!=null)showCropEditor(bitmap);else chooseBackground();}catch(Exception e){Toast.makeText(this,"无法读取当前背景，请重新选择图片",Toast.LENGTH_SHORT).show();chooseBackground();}}
     private void showCropEditor(Bitmap bitmap){final CropEditorView editor=new CropEditorView(this,bitmap);LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setPadding(dp(8),dp(8),dp(8),dp(8));wrap.addView(editor,new LinearLayout.LayoutParams(-1,dp(470)));TextView hint=label("拖动调整位置 · 双指缩放",11,MUTED,false);hint.setGravity(Gravity.CENTER);hint.setPadding(0,dp(8),0,0);wrap.addView(hint);new android.app.AlertDialog.Builder(this).setTitle("裁剪背景图").setView(wrap).setPositiveButton("应用",(d,w)->{Bitmap cropped=editor.getCroppedBitmap(1200,2133);if(cropped!=null)saveCroppedBackground(cropped);}).setNegativeButton("取消",null).show();}
-    private void saveCroppedBackground(Bitmap bitmap){try{java.io.File file=new java.io.File(getFilesDir(),"player_background.png");java.io.FileOutputStream out=new java.io.FileOutputStream(file);bitmap.compress(Bitmap.CompressFormat.PNG,100,out);out.flush();out.close();backgroundUri=Uri.fromFile(file);getPreferences(0).edit().putString("background_uri",backgroundUri.toString()).apply();applyBackground();if(expandedPage.getVisibility()==View.VISIBLE)expandedBackground.setImageDrawable(backgroundImage.getDrawable());}catch(Exception e){Toast.makeText(this,"背景图片保存失败",Toast.LENGTH_SHORT).show();}}
+    private void saveCroppedBackground(Bitmap bitmap){try{
+        java.io.File file=new java.io.File(getFilesDir(),"player_background.png");
+        java.io.FileOutputStream out=new java.io.FileOutputStream(file);
+        try{bitmap.compress(Bitmap.CompressFormat.PNG,100,out);out.flush();}finally{out.close();}
+        backgroundUri=Uri.fromFile(file);
+        getPreferences(0).edit().putString("background_uri",backgroundUri.toString()).apply();
+        applyBackground();
+        if(expandedPage.getVisibility()==View.VISIBLE)expandedBackground.setImageDrawable(backgroundImage.getDrawable());
+        Toast.makeText(this,"背景已更新",Toast.LENGTH_SHORT).show();
+    }catch(Exception e){Toast.makeText(this,"背景图片保存失败",Toast.LENGTH_SHORT).show();}}
 
     private void applyBackground(){
         if(backgroundImage==null)return;
         if(backgroundUri==null){backgroundImage.setImageDrawable(null);backgroundImage.setBackgroundColor(BG);if(expandedBackground!=null)expandedBackground.setImageDrawable(null);return;}
-        try{BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;InputStream first=getContentResolver().openInputStream(backgroundUri);BitmapFactory.decodeStream(first,null,bounds);if(first!=null)first.close();BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=4;while(bounds.outWidth/opts.inSampleSize>1200||bounds.outHeight/opts.inSampleSize>1800)opts.inSampleSize*=2;InputStream second=getContentResolver().openInputStream(backgroundUri);Bitmap src=BitmapFactory.decodeStream(second,null,opts);if(second!=null)second.close();if(src==null)return;Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundImage.setImageBitmap(blurred);if(expandedBackground!=null)expandedBackground.setImageBitmap(blurred);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}
+        try{Bitmap src=decodeBackgroundUri(backgroundUri,1200,1800);if(src==null)throw new IOException("Image decode failed");Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundImage.setImageBitmap(blurred);if(expandedBackground!=null)expandedBackground.setImageBitmap(blurred);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}
     }
     private Bitmap boxBlur(Bitmap input,int radius){
         if(radius<=0)return input;
@@ -281,7 +314,7 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==REQ_STORAGE){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)scan();else status.setText("未获得音乐读取权限，请在系统设置中允许访问音频文件");}}
     private void scan(){if(!selectedTrees.isEmpty()){scanAllSelectedFolders(new ArrayList<Uri>(selectedTrees));return;}status.setText("正在扫描本地音频…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();Cursor c=null;try{Uri u=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.DURATION};c=getContentResolver().query(u,cols,MediaStore.Audio.Media.IS_MUSIC+" != 0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID));out.add(new Track(id,c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)),c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)),ContentUris.withAppendedId(u,id).toString()));}}catch(Exception ignored){}finally{if(c!=null)c.close();}return out;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("曲库已索引  /  "+tracks.size()+" 首曲目");}}.execute();}
     private void chooseLrc(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_LRC);}catch(Exception e){Toast.makeText(this,"当前系统不支持文件选择器",Toast.LENGTH_SHORT).show();}}
-    @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_ALL_FILES){if(Build.VERSION.SDK_INT>=30&&Environment.isExternalStorageManager())scan();else status.setText("尚未授予所有文件访问权限");return;}if(r==REQ_FOLDER&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri tree=data.getData();try{getContentResolver().takePersistableUriPermission(tree,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}boolean exists=false;for(Uri old:selectedTrees)if(old.equals(tree))exists=true;if(!exists)selectedTrees.add(tree);saveMusicFolders();scan();return;}if((r==REQ_LRC||r==REQ_BACKGROUND)&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(r==REQ_BACKGROUND){try{BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;InputStream in=getContentResolver().openInputStream(u);BitmapFactory.decodeStream(in,null,o);if(in!=null)in.close();BitmapFactory.Options sample=new BitmapFactory.Options();while(o.outWidth/sample.inSampleSize>2400||o.outHeight/sample.inSampleSize>3600)sample.inSampleSize*=2;InputStream dataIn=getContentResolver().openInputStream(u);Bitmap source=BitmapFactory.decodeStream(dataIn,null,sample);if(dataIn!=null)dataIn.close();if(source!=null)showCropEditor(source);else Toast.makeText(this,"图片读取失败",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"图片读取失败",Toast.LENGTH_SHORT).show();}return;}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));lyric.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");currentLyric=-1;refreshExpandedLyrics();}catch(Exception e){lyric.setText("歌词读取失败");}}}
+    @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_ALL_FILES){if(Build.VERSION.SDK_INT>=30&&Environment.isExternalStorageManager())scan();else status.setText("尚未授予所有文件访问权限");return;}if(r==REQ_FOLDER&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri tree=data.getData();try{getContentResolver().takePersistableUriPermission(tree,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}boolean exists=false;for(Uri old:selectedTrees)if(old.equals(tree))exists=true;if(!exists)selectedTrees.add(tree);saveMusicFolders();scan();return;}if((r==REQ_LRC||r==REQ_BACKGROUND)&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(r==REQ_BACKGROUND){try{Bitmap source=decodeBackgroundUri(u,2400,3600);if(source!=null)showCropEditor(source);else Toast.makeText(this,"图片格式无法读取，请换一张图片",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"图片读取失败，请检查文件是否可访问",Toast.LENGTH_SHORT).show();}return;}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));lyric.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");currentLyric=-1;refreshExpandedLyrics();}catch(Exception e){lyric.setText("歌词读取失败");}}}
     private void playTrack(int p){if(tracks.isEmpty()||p<0||p>=tracks.size())return;release();index=p;lyrics.clear();currentLyric=-1;Track t=tracks.get(p);now.setText(t.title);loadCover(t);Uri sidecar=folderLyrics.get(t.uri);if(sidecar==null)sidecar=folderLyrics.get(baseNameFromUri(t.uri));if(sidecar==null)sidecar=folderLyrics.get(baseName(t.title));if(sidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,sidecar)));}catch(Exception ignored){}lyric.setText(lyrics.isEmpty()?"请导入当前歌曲的 .lrc 歌词":"已自动载入同步歌词 · "+lyrics.size()+" 行");refreshExpandedLyrics();try{player=new MediaPlayer();player.setDataSource(this,Uri.parse(t.uri));player.setOnPreparedListener(mp->{prepared=true;mp.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");});player.setOnCompletionListener(mp->{if(index+1<tracks.size())playTrack(index+1);else{play.setText("▶");expandedPlay.setText("▶");}});player.setOnErrorListener((mp,w,e)->{now.setText("音频解码或读取失败");release();return true;});player.prepareAsync();}catch(IOException e){now.setText("无法打开音频文件");release();}}
     private String baseNameFromUri(String value){try{return baseName(Uri.parse(value).getLastPathSegment());}catch(Exception e){return "";}}
     private void loadCover(Track t){if(cover==null)return;cover.setImageDrawable(null);expandedCover.setImageDrawable(null);MediaMetadataRetriever m=new MediaMetadataRetriever();try{m.setDataSource(this,Uri.parse(t.uri));byte[] b=m.getEmbeddedPicture();if(b!=null){Bitmap bmp=BitmapFactory.decodeByteArray(b,0,b.length);cover.setImageBitmap(bmp);expandedCover.setImageBitmap(bmp);}}catch(Exception ignored){}finally{try{m.release();}catch(Exception ignored){}}}
