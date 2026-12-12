@@ -3,7 +3,7 @@
 Local Hi-Fi music player for Android 4.4+ (API 19+).
 
 ## Current Classic build
-Version 0.11.0 — cover-led player redesign and animated expansion.
+Version 0.12.0 — cover-led player redesign and animated expansion.
 - Tap or long-press the compact cover to expand it into the full-screen player with a cover-led reveal animation.
 - Full synchronized LRC lyrics with active-line emphasis and automatic scrolling.
 - Select a local image as the player background; the image URI and blur setting persist across launches.
@@ -34,7 +34,7 @@ GitHub Actions builds a debug APK on pushes to main/master and manual workflow d
 - Applies a restrained product-specific design review inspired by the Unslop project, without adding runtime dependencies.
 
 
-## Version 0.11.0
+## Version 0.12.0
 - Rebuilds the expanded player around a full-width 4:3 album-cover hero, with title and artist aligned at the lower-left.
 - Places the seek bar, elapsed/total time and detected audio container, sample rate and channel count beneath the cover.
 - Centers previous, play/pause and next controls in one row.
