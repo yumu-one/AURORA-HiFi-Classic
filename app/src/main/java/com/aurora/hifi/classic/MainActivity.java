@@ -284,28 +284,25 @@ public class MainActivity extends Activity {
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
         View dim=new View(this);dim.setBackgroundColor(0x66313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
-        expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(dp(20),dp(8),dp(20),dp(22));
+        expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(dp(28),dp(8),dp(28),dp(22));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(0,0,0,dp(12));
         TextView collapse=label("⌄",27,TEXT,false);collapse.setGravity(Gravity.CENTER);collapse.setOnClickListener(v->collapsePlayer());
         TextView heading=label("NOW PLAYING",10,MUTED,true);heading.setGravity(Gravity.CENTER);
         TextView more=label("•••",18,TEXT,true);more.setGravity(Gravity.CENTER);more.setOnClickListener(v->showSettings());
         top.addView(collapse,new LinearLayout.LayoutParams(dp(44),dp(42)));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(42)));expandedContent.addView(top);
         FrameLayout artworkFrame=new FrameLayout(this);
-        expandedCover=new ImageView(this);expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
+        expandedCover=new ImageView(this);expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedCover.setBackground(shape(PANEL2,dp(14),0,0));
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
-        View coverFade=new View(this);
-        coverFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x00000000,0x55343E55,0xE6222C43}));
-        FrameLayout.LayoutParams fadeLp=new FrameLayout.LayoutParams(-1,dp(112),Gravity.BOTTOM);
-        artworkFrame.addView(coverFade,fadeLp);
-        LinearLayout.LayoutParams artworkLp=new LinearLayout.LayoutParams(-1,-2);
-        int artworkWidth=getResources().getDisplayMetrics().widthPixels-dp(40);
-        artworkLp.height=Math.min((int)(artworkWidth*1.24f),dp(560));
+        // Halcyon default portrait player: square artwork, 28dp horizontal inset,
+        // and artwork height capped to 46% of the available display height.
+        int artworkSize=Math.min(getResources().getDisplayMetrics().widthPixels-dp(56),
+            (int)(getResources().getDisplayMetrics().heightPixels*0.46f));
+        LinearLayout.LayoutParams artworkLp=new LinearLayout.LayoutParams(artworkSize,artworkSize);
         artworkLp.gravity=Gravity.CENTER_HORIZONTAL;
         expandedContent.addView(artworkFrame,artworkLp);
         LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(2),dp(17),dp(2),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
-        expandedTitle=label("尚未播放",20,TEXT,true);expandedArtist=label("本地音乐",13,MUTED,false);
+        expandedTitle=label("尚未播放",25,TEXT,true);expandedArtist=label("本地音乐",18,MUTED,false);
         setMarquee(expandedTitle);setMarquee(expandedArtist);
         songMeta.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songMeta.addView(expandedArtist,artistLp);
         songInfo.addView(songMeta,new LinearLayout.LayoutParams(0,-2,1));
