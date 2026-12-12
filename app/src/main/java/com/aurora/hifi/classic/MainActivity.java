@@ -48,7 +48,8 @@ public class MainActivity extends Activity {
     private View expandedArtworkSurface;
     private int expandedArtworkBaseHeight, expandedArtworkMaxHeight;
     private float artworkZoomProgress=0f, artworkTouchDownY;
-    private boolean artworkDragging=false;
+    private float miniTouchDownY;
+    private boolean artworkDragging=false, miniTouchDragging=false;
     private android.animation.ValueAnimator artworkZoomAnimator;
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll, playerScroll;
@@ -257,7 +258,11 @@ public class MainActivity extends Activity {
         mini.addView(play,new LinearLayout.LayoutParams(dp(40),dp(40)));
         mini.addView(nextMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
         applyMiniLayoutSettings();
-        mini.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});meta.setOnClickListener(v->expandPlayer());
+        // The home mini-player itself is the gesture origin: hold and pull upward to enter immersive mode.
+        // The transition begins after release; the cover never follows the finger while dragging.
+        mini.setOnTouchListener((v,event)->handleMiniPlayerTouch(event));
+        cover.setOnTouchListener((v,event)->handleMiniPlayerTouch(event));
+        meta.setOnTouchListener((v,event)->handleMiniPlayerTouch(event));
         bottom.addView(mini);
         seek=createSeek();seek.setProgressDrawable(new android.graphics.drawable.ClipDrawable(shape(ACCENT,dp(3),0,0),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL));
         seek.setVisibility(View.GONE);
@@ -534,6 +539,27 @@ public class MainActivity extends Activity {
         root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
         expandedPage.post(this::applyImmersiveLayoutSettings);
         applyAccentToPlayerTree(expandedPage);
+    }
+
+    private boolean handleMiniPlayerTouch(android.view.MotionEvent event){
+        switch(event.getActionMasked()){
+            case android.view.MotionEvent.ACTION_DOWN:
+                miniTouchDownY=event.getRawY();miniTouchDragging=false;return true;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if(miniTouchDownY-event.getRawY()>dp(12))miniTouchDragging=true;
+                return true;
+            case android.view.MotionEvent.ACTION_UP:{
+                float pull=miniTouchDownY-event.getRawY();
+                boolean open=miniTouchDragging&&pull>=dp(48);
+                miniTouchDragging=false;
+                if(open)expandPlayer();
+                else if(Math.abs(pull)<dp(12))expandPlayer();
+                return true;
+            }
+            case android.view.MotionEvent.ACTION_CANCEL:
+                miniTouchDragging=false;return true;
+        }
+        return true;
     }
 
     private boolean handleArtworkZoomTouch(android.view.MotionEvent event){
