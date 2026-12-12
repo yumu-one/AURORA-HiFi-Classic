@@ -3,7 +3,7 @@
 Local Hi-Fi music player for Android 7.0+ (API 24+).
 
 ## Current Classic build
-Version 0.14.0 — Android 7.0+ compatibility baseline and Halcyon-inspired Java UI refinement.
+Version 0.15.0 — Android 7.0+ compatibility baseline and Halcyon-inspired Java UI rebuild.
 - Tap or long-press the compact cover to expand it into the full-screen player with a cover-led reveal animation.
 - Full synchronized LRC lyrics with active-line emphasis and automatic scrolling.
 - Select a local image as the player background; the image URI and blur setting persist across launches.
@@ -54,3 +54,9 @@ GitHub Actions builds a debug APK on pushes to main/master and manual workflow d
 - Refined the album-cover opening morph: the artwork expands from the mini-player cover into the 4:3 player hero with a rounded-to-square outline transition.
 - Mini-player metadata now shows artist and album details instead of a static placeholder.
 - Kept the implementation in Java native Views with Android 7.0 (API 24) as the minimum supported version.
+
+
+### 0.15.0 — Halcyon visual rebuild
+- Rebuilt the library landing page with a compact top bar, pill search field, album-art-first song list, mini-player dock and floating capsule navigation.
+- Reworked the expanded player around a square album-art canvas, centered transport controls, playback progress and separate lyrics / queue destinations.
+- Kept playback, folder import, metadata extraction and LRC parsing in the existing Java implementation; minimum Android version remains API 24.
