@@ -474,10 +474,10 @@ public class MainActivity extends Activity {
         artworkZoomProgress=0f;
         expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
-        View dim=new View(this);dim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
+        View dim=new View(this);dim.setBackgroundColor(0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         expandedBackdropTint=new View(this);
         // No second opaque color wash: the cover's own alpha mask reveals the palette backdrop. 
-        expandedBackdropTint.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:0x14071327);
+        expandedBackdropTint.setBackgroundColor(0x14071327);
         expandedPage.addView(expandedBackdropTint,new FrameLayout.LayoutParams(-1,-1));
         // The lower player surface grows behind the artwork as it is pulled open.
         // A user-selected background remains untouched; only the default artwork
@@ -875,7 +875,7 @@ public class MainActivity extends Activity {
         expandedTitle.setText(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().title:"尚未播放");
         expandedArtist.setText(playbackQueue.getCurrentTrack()!=null&&playbackQueue.getCurrentTrack().artist!=null?playbackQueue.getCurrentTrack().artist:"本地音乐");
         expandedCover.setImageDrawable(cover==null?null:cover.getDrawable());
-        if(backgroundUri!=null)expandedBackground.setImageDrawable(backgroundImage==null?null:backgroundImage.getDrawable());else if(currentArtworkBackdrop!=null)expandedBackground.setImageBitmap(currentArtworkBackdrop);
+        if(currentArtworkBackdrop!=null)expandedBackground.setImageBitmap(currentArtworkBackdrop);else{expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
         if(expandedSubMode!=1||expandedLyricColumn==null)return;
         expandedLyricColumn.removeAllViews();expandedLyricViews.clear();
         if(lyrics.isEmpty()){TextView empty=label("暂无同步歌词\n导入同名 .lrc 文件或手动载入",13,MUTED,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(30),0,dp(30));expandedLyricColumn.addView(empty);return;}
@@ -1309,7 +1309,7 @@ public class MainActivity extends Activity {
         });
         dialog.show();
     }
-    private void showBlurSettings(){final SeekBar b=new SeekBar(this);b.setMax(28);b.setProgress(blurAmount);LinearLayout box=new LinearLayout(this);box.setPadding(dp(22),dp(12),dp(22),dp(4));box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("背景模糊强度").setView(box).setPositiveButton("应用",(d,w)->{blurAmount=b.getProgress();getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();if(expandedPage.getVisibility()==View.VISIBLE)expandedBackground.setImageDrawable(backgroundImage.getDrawable());}).setNegativeButton("取消",null).setNeutralButton("恢复默认", (d,w)->{blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).show();}
+    private void showBlurSettings(){final SeekBar b=new SeekBar(this);b.setMax(28);b.setProgress(blurAmount);LinearLayout box=new LinearLayout(this);box.setPadding(dp(22),dp(12),dp(22),dp(4));box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("背景模糊强度").setView(box).setPositiveButton("应用",(d,w)->{blurAmount=b.getProgress();getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).setNegativeButton("取消",null).setNeutralButton("恢复默认", (d,w)->{blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).show();}
     private InputStream openBackgroundStream(Uri uri)throws IOException{
         if("file".equalsIgnoreCase(uri.getScheme()))return new java.io.FileInputStream(new java.io.File(uri.getPath()));
         return getContentResolver().openInputStream(uri);
@@ -1331,14 +1331,14 @@ public class MainActivity extends Activity {
         backgroundUri=Uri.fromFile(file);
         getPreferences(0).edit().putString("background_uri",backgroundUri.toString()).apply();
         applyBackground();
-        if(expandedPage.getVisibility()==View.VISIBLE)expandedBackground.setImageDrawable(backgroundImage.getDrawable());
+        
         Toast.makeText(this,"背景已更新",Toast.LENGTH_SHORT).show();
     }catch(Exception e){Toast.makeText(this,"背景图片保存失败",Toast.LENGTH_SHORT).show();}}
 
     private void applyBackground(){
         if(backgroundImage==null)return;
-        if(backgroundUri==null){backgroundImage.setImageDrawable(null);backgroundImage.setBackgroundColor(BG);if(expandedBackground!=null)expandedBackground.setImageDrawable(null);return;}
-        try{Bitmap src=decodeBackgroundUri(backgroundUri,1200,1800);if(src==null)throw new IOException("Image decode failed");Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundImage.setImageBitmap(blurred);if(expandedBackground!=null)expandedBackground.setImageBitmap(blurred);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}
+        if(backgroundUri==null){backgroundImage.setImageDrawable(null);backgroundImage.setBackgroundColor(BG);return;}
+        try{Bitmap src=decodeBackgroundUri(backgroundUri,1200,1800);if(src==null)throw new IOException("Image decode failed");Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundImage.setImageBitmap(blurred);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}
     }
     private Bitmap boxBlur(Bitmap input,int radius){
         if(radius<=0)return input;
@@ -1703,13 +1703,13 @@ public class MainActivity extends Activity {
             protected void onPostExecute(Bitmap bmp){
                 if(index<0||index>=playbackQueue.size()||!t.uri.equals(playbackQueue.get(index).uri))return;
                 if(bmp==null){
-                    if(backgroundUri==null&&expandedBackground!=null){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
+                    if(expandedBackground!=null){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
                     return;
                 }
                 applyArtworkPalette(bmp);
                 if(cover!=null)cover.setImageBitmap(bmp);
                 if(expandedCover!=null)expandedCover.setImageBitmap(bmp);
-                if(backgroundUri==null&&expandedBackground!=null){
+                if(expandedBackground!=null){
                     try{
                         Bitmap small=Bitmap.createScaledBitmap(bmp,Math.max(1,bmp.getWidth()/8),Math.max(1,bmp.getHeight()/8),true);
                         Bitmap blurred=boxBlur(small,Math.max(1,Math.min(8,blurAmount/2)));
