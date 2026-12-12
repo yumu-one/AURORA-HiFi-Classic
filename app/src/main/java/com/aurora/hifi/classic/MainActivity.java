@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
     private LinearLayout expandedContent, queueColumn;
     private ScrollView expandedScroll;
     private TextView expandedFormat, expandedDuration, queueAction, lyricsAction, footerShuffle, footerRepeat;
+    private TextView miniHiResBadge, expandedHiResBadge;
+    private static final class AudioInfo { final String display; final boolean hiRes; AudioInfo(String d,boolean h){display=d;hiRes=h;} }
     private MorphCoverView transitionCover;
     private Bitmap currentArtworkBackdrop;
 
@@ -124,8 +126,13 @@ public class MainActivity extends Activity {
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(1);bottom.setPadding(dp(2),dp(7),dp(2),dp(2));
         LinearLayout mini=new LinearLayout(this);mini.setGravity(Gravity.CENTER_VERTICAL);mini.setPadding(dp(9),dp(8),dp(8),dp(8));mini.setBackground(glassPanel());
         if(Build.VERSION.SDK_INT>=21)mini.setElevation(dp(8));
+        FrameLayout miniCoverFrame=new FrameLayout(this);
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(11),0,0));
-        mini.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        miniCoverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
+        miniHiResBadge=createHiResBadge(false);
+        FrameLayout.LayoutParams miniBadgeLp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT);
+        miniBadgeLp.setMargins(0,0,dp(2),dp(2));miniCoverFrame.addView(miniHiResBadge,miniBadgeLp);
+        mini.addView(miniCoverFrame,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setGravity(Gravity.CENTER_VERTICAL);meta.setPadding(dp(11),0,dp(8),0);
         now=label("选择一首歌曲",13,TEXT,true);nowArtist=label("本地音乐",10,MUTED,false);
         setMarquee(now);setMarquee(nowArtist);
@@ -300,6 +307,9 @@ public class MainActivity extends Activity {
             new int[]{0x000B0D10,0x000B0D10,0x660B0D10,BG});
         artworkFade.setBackground(fade);
         artworkFrame.addView(artworkFade,new FrameLayout.LayoutParams(-1,-1));
+        expandedHiResBadge=createHiResBadge(true);
+        FrameLayout.LayoutParams hiResLp=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.BOTTOM);
+        hiResLp.setMargins(0,0,dp(20),dp(26));artworkFrame.addView(expandedHiResBadge,hiResLp);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(12),dp(34),dp(12),dp(8));
         TextView collapse=label("⌄",27,0xFFFFFFFF,false);collapse.setGravity(Gravity.CENTER);
@@ -818,6 +828,7 @@ public class MainActivity extends Activity {
         now.setText(t.title==null?"未知曲目":t.title);
         if(nowArtist!=null)nowArtist.setText((t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist)+(t.album==null||t.album.trim().isEmpty()?"":"  ·  "+t.album));
         loadCover(t);
+        setHiResBadge(false);
         String savedLyrics=getPreferences(0).getString(lyricPreferenceKey(t),null);
         if(savedLyrics!=null){
             lyrics.addAll(LrcParser.parse(savedLyrics));
@@ -873,8 +884,9 @@ public class MainActivity extends Activity {
     }
     private void loadAudioInfo(final Track track){
         if(expandedFormat!=null)expandedFormat.setText("读取音频信息…");
-        new AsyncTask<Void,Void,String>(){
-            protected String doInBackground(Void...v){
+        setHiResBadge(false);
+        new AsyncTask<Void,Void,AudioInfo>(){
+            protected AudioInfo doInBackground(Void...v){
                 MediaExtractor extractor=null;
                 try{
                     extractor=new MediaExtractor();
@@ -885,19 +897,44 @@ public class MainActivity extends Activity {
                         if(mime!=null&&mime.startsWith("audio/")){
                             int rate=f.containsKey(MediaFormat.KEY_SAMPLE_RATE)?f.getInteger(MediaFormat.KEY_SAMPLE_RATE):0;
                             int channels=f.containsKey(MediaFormat.KEY_CHANNEL_COUNT)?f.getInteger(MediaFormat.KEY_CHANNEL_COUNT):0;
-                            int bits=f.containsKey("bits-per-sample")?f.getInteger("bits-per-sample"):0;
+                            int bits=0;
+                            if(f.containsKey("bits-per-sample"))bits=f.getInteger("bits-per-sample");
+                            else if(f.containsKey("bits-per-coded-sample"))bits=f.getInteger("bits-per-coded-sample");
+                            else if(f.containsKey("pcm-encoding")){
+                                int encoding=f.getInteger("pcm-encoding");
+                                if(encoding==21)bits=24;else if(encoding==22||encoding==4)bits=32;else if(encoding==2)bits=16;
+                            }
                             String ext="音频";
                             try{String path=Uri.parse(track.uri).getLastPathSegment();if(path!=null){int dot=path.lastIndexOf('.');if(dot>=0)ext=path.substring(dot+1).toUpperCase(Locale.ROOT);}}catch(Exception ignored){}
-                            return ext+" / "+(rate>0?(rate/1000f)+"kHz":"—kHz")+" / "+(bits>0?bits:"—")+"bits / "+(channels>0?channels:"—")+"ch";
+                            String display=ext+" / "+(rate>0?(rate/1000f)+"kHz":"—kHz")+" / "+(bits>0?bits:"—")+"bits / "+(channels>0?channels:"—")+"ch";
+                            // Conservative badge rule: require a reported rate above 48 kHz
+                            // or a reported bit depth above 16-bit. Unknown metadata stays unbadged.
+                            return new AudioInfo(display,rate>48000||bits>16);
                         }
                     }
                 }catch(Throwable ignored){}finally{if(extractor!=null)try{extractor.release();}catch(Throwable ignored){}}
-                return "音频信息不可用";
+                return new AudioInfo("音频信息不可用",false);
             }
-            protected void onPostExecute(String value){
-                if(index>=0&&index<playbackQueue.size()&&track.uri.equals(playbackQueue.get(index).uri)&&expandedFormat!=null)expandedFormat.setText(value);
+            protected void onPostExecute(AudioInfo info){
+                if(index>=0&&index<playbackQueue.size()&&track.uri.equals(playbackQueue.get(index).uri)){
+                    if(expandedFormat!=null)expandedFormat.setText(info.display);
+                    setHiResBadge(info.hiRes);
+                }
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+    }
+    private TextView createHiResBadge(boolean large){
+        TextView badge=label("Hi-Res",large?10:7,0xFFFFD36A,true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setPadding(dp(large?9:4),dp(large?5:2),dp(large?9:4),dp(large?5:2));
+        badge.setBackground(shape(0xE6171A1F,dp(large?10:5),0xFFFFD36A,1));
+        badge.setVisibility(View.GONE);
+        return badge;
+    }
+    private void setHiResBadge(boolean visible){
+        int state=visible?View.VISIBLE:View.GONE;
+        if(miniHiResBadge!=null)miniHiResBadge.setVisibility(state);
+        if(expandedHiResBadge!=null)expandedHiResBadge.setVisibility(state);
     }
     private String baseNameFromUri(String value){try{return baseName(Uri.parse(value).getLastPathSegment());}catch(Exception e){return "";}}
     private int extractArtworkColor(Bitmap bitmap){
