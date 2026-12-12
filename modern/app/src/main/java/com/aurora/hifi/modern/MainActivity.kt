@@ -28,10 +28,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF0B0D10)
-private val Panel = Color(0xFF171C21)
-private val Silver = Color(0xFFE4E8EC)
+private var Ink = Color(0xFF0B0D10)
+private var Panel = Color(0xFF171C21)
+private var Silver = Color(0xFFE4E8EC)
 private val Muted = Color(0xFF8C97A2)
+
+private fun applyPalette(index: Int) {
+    when (index) {
+        1 -> { Ink = Color(0xFF101820); Panel = Color(0xFF1B2935); Silver = Color(0xFF79C7D8) }
+        2 -> { Ink = Color(0xFF171014); Panel = Color(0xFF251820); Silver = Color(0xFFE6A0B8) }
+        3 -> { Ink = Color(0xFF10170F); Panel = Color(0xFF1B2819); Silver = Color(0xFFB7D98B) }
+        else -> { Ink = Color(0xFF0B0D10); Panel = Color(0xFF171C21); Silver = Color(0xFFE4E8EC) }
+    }
+}
 
 data class AudioTrack(val id: Long, val title: String, val artist: String, val album: String, val duration: Long, val uri: String)
 
@@ -65,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         english = getPreferences(0).getBoolean("english", false)
         palette = getPreferences(0).getInt("palette", 0)
+        applyPalette(palette)
         window.statusBarColor = android.graphics.Color.rgb(11, 13, 16)
         window.navigationBarColor = android.graphics.Color.rgb(11, 13, 16)
         setContent {
