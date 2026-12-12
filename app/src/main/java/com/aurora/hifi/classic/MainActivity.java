@@ -50,7 +50,9 @@ public class MainActivity extends Activity {
     private SeekBar seek, expandedSeek;
     private final Handler handler=new Handler();
     private Runnable ticker;
-    private boolean playerTransition=false, lyricMode=false;
+    private boolean playerTransition=false, lyricMode=false, shuffleEnabled=false;
+    private int repeatMode=0;
+    private List<Track> preShuffleTracks=null;
     private int expandedSubMode=0;
     private LinearLayout expandedContent, queueColumn;
     private ScrollView expandedScroll;
@@ -349,6 +351,31 @@ public class MainActivity extends Activity {
         expandedContent.addView(expandedScroll,new LinearLayout.LayoutParams(-1,0,1));
         refreshExpandedLyrics();
     }
+
+    private void toggleShuffle(){
+        if(tracks.size()<2)return;
+        Track current=index>=0&&index<tracks.size()?tracks.get(index):null;
+        if(!shuffleEnabled){
+            preShuffleTracks=new ArrayList<Track>(tracks);
+            Collections.shuffle(tracks);
+            shuffleEnabled=true;
+        }else{
+            if(preShuffleTracks!=null){tracks.clear();tracks.addAll(preShuffleTracks);}
+            shuffleEnabled=false;
+            preShuffleTracks=null;
+        }
+        if(current!=null)index=tracks.indexOf(current);
+        filter(search==null?"":search.getText().toString());
+        if(expandedSubMode==2&&expandedPage.getVisibility()==View.VISIBLE)showQueueMode();
+    }
+
+    private void cycleRepeat(){
+        repeatMode=(repeatMode+1)%3;
+        String label=repeatMode==0?"循环关闭":(repeatMode==1?"列表循环":"单曲循环");
+        Toast.makeText(this,label,Toast.LENGTH_SHORT).show();
+        if(expandedSubMode==2&&expandedPage.getVisibility()==View.VISIBLE)showQueueMode();
+    }
+
     private void showQueueMode(){
         lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
         LinearLayout compact=new LinearLayout(this);compact.setGravity(Gravity.CENTER_VERTICAL);compact.setPadding(0,dp(10),0,dp(12));
@@ -368,7 +395,10 @@ public class MainActivity extends Activity {
         heading.addView(label("继续播放",19,TEXT,true));
         heading.addView(label((index>=0?index+1:0)+" / "+tracks.size(),10,MUTED,true));
         top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        TextView close=label("•••",18,TEXT,true);close.setGravity(Gravity.CENTER);close.setOnClickListener(v->showSettings());top.addView(close,new LinearLayout.LayoutParams(dp(42),dp(48)));expandedContent.addView(top);
+        TextView shuffle=label(shuffleEnabled?"⤨":"⤨",19,shuffleEnabled?ACCENT:TEXT,true);shuffle.setGravity(Gravity.CENTER);shuffle.setOnClickListener(v->toggleShuffle());
+        TextView repeat=label(repeatMode==2?"↻¹":"↻",19,repeatMode>0?ACCENT:TEXT,true);repeat.setGravity(Gravity.CENTER);repeat.setOnClickListener(v->cycleRepeat());
+        top.addView(shuffle,new LinearLayout.LayoutParams(dp(38),dp(44)));top.addView(repeat,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        expandedContent.addView(top);
         LinearLayout nowPlaying=new LinearLayout(this);nowPlaying.setGravity(Gravity.CENTER_VERTICAL);nowPlaying.setPadding(dp(13),dp(11),dp(13),dp(11));nowPlaying.setBackground(shape(PANEL,dp(18),0x334A5662,1));
         ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);art.setImageDrawable(cover.getDrawable());nowPlaying.addView(art,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout currentMeta=new LinearLayout(this);currentMeta.setOrientation(1);currentMeta.setPadding(dp(12),0,0,0);currentMeta.setGravity(Gravity.CENTER_VERTICAL);
@@ -377,6 +407,28 @@ public class MainActivity extends Activity {
         nowPlaying.addView(currentMeta,new LinearLayout.LayoutParams(0,-2,1));expandedContent.addView(nowPlaying);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
         queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setPadding(0,dp(14),0,dp(24));
+        queueColumn.setOnDragListener((target,event)->{
+            if(event.getAction()==View.DRAG_STARTED)return event.getClipDescription()!=null;
+            if(event.getAction()==View.DRAG_DROP){
+                try{
+                    int from=Integer.parseInt(event.getClipData().getItemAt(0).getText().toString());
+                    int to=tracks.size()-1;
+                    for(int n=0;n<tracks.size();n++){
+                        View child=queueColumn.getChildAt(n*2);
+                        if(child!=null&&event.getY()<child.getY()+child.getHeight()/2f){to=n;break;}
+                    }
+                    if(from>=0&&from<tracks.size()&&to>=0&&to<tracks.size()&&from!=to){
+                        Track current=index>=0&&index<tracks.size()?tracks.get(index):null;
+                        Track moved=tracks.remove(from);tracks.add(to,moved);
+                        if(current!=null)index=tracks.indexOf(current);
+                        filter(search==null?"":search.getText().toString());
+                        showQueueMode();
+                    }
+                    return true;
+                }catch(Exception ignored){return false;}
+            }
+            return true;
+        });
         for(int i=0;i<tracks.size();i++){
             final int p=i;Track t=tracks.get(i);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(10),dp(10),dp(10));
@@ -396,6 +448,12 @@ public class MainActivity extends Activity {
             row.addView(drag,new LinearLayout.LayoutParams(dp(34),dp(44)));
             TextView duration=label(Track.formatTime(t.duration),10,MUTED,true);row.addView(duration);
             row.setOnClickListener(v->{playTrack(p);showPlayerMode();});
+            row.setOnLongClickListener(v->{
+                android.content.ClipData data=android.content.ClipData.newPlainText("queue-index",String.valueOf(p));
+                if(Build.VERSION.SDK_INT>=24)v.startDragAndDrop(data,new View.DragShadowBuilder(v),v,0);
+                else v.startDrag(data,new View.DragShadowBuilder(v),v,0);
+                return true;
+            });
             queueColumn.addView(row);
             View divider=new View(this);divider.setBackgroundColor(0x223F4852);LinearLayout.LayoutParams divLp=new LinearLayout.LayoutParams(-1,dp(1));divLp.leftMargin=dp(48);queueColumn.addView(divider,divLp);
         }
@@ -740,7 +798,9 @@ public class MainActivity extends Activity {
             });
             candidate.setOnCompletionListener(mp->{
                 if(player!=mp)return;
-                if(index+1<tracks.size())playTrack(index+1);
+                if(repeatMode==2&&index>=0)playTrack(index);
+                else if(index+1<tracks.size())playTrack(index+1);
+                else if(repeatMode==1&&!tracks.isEmpty())playTrack(0);
                 else{play.setText("▶");if(expandedPlay!=null)expandedPlay.setText("▶");}
             });
             candidate.setOnErrorListener((mp,w,e)->{
