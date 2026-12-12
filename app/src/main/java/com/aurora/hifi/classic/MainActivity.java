@@ -27,6 +27,7 @@ import java.util.*;
 public class MainActivity extends Activity {
     private static final int REQ_STORAGE=41, REQ_LRC=42, REQ_FOLDER=43, REQ_ALL_FILES=44, REQ_BACKGROUND=45;
     private int BG=0xFF0B0D10, PANEL=0xFF15191E, PANEL2=0xFF1D232A;
+    private int defaultAccent=0xFFD4DCE4;
     private int TEXT=0xFFF0F2F4, MUTED=0xFF929BA5, ACCENT=0xFFD4DCE4;
     private boolean english=false, seeking=false, prepared=false;
     private int palette=0, index=-1, currentLyric=-1, blurAmount=16;
@@ -534,6 +535,55 @@ public class MainActivity extends Activity {
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
     private String baseNameFromUri(String value){try{return baseName(Uri.parse(value).getLastPathSegment());}catch(Exception e){return "";}}
+    private int extractArtworkColor(Bitmap bitmap){
+        if(bitmap==null||bitmap.isRecycled())return defaultAccent;
+        int w=bitmap.getWidth(),h=bitmap.getHeight();
+        int stepX=Math.max(1,w/36),stepY=Math.max(1,h/36);
+        long bestScore=-1;int best=defaultAccent;
+        float[] hsv=new float[3];
+        int[] bins=new int[12*5*5];long[] scores=new long[bins.length];
+        for(int y=0;y<h;y+=stepY)for(int x=0;x<w;x+=stepX){
+            int color=bitmap.getPixel(x,y);
+            Color.colorToHSV(color,hsv);
+            if(hsv[1]<0.20f||hsv[2]<0.18f||hsv[2]>0.96f)continue;
+            int hi=Math.min(11,(int)(hsv[0]/30f));
+            int si=Math.min(4,(int)(hsv[1]*5));
+            int vi=Math.min(4,(int)(hsv[2]*5));
+            int bin=(hi*5+si)*5+vi;
+            long score=(long)(hsv[1]*1000f)*(long)(1000f-Math.abs(hsv[2]-0.58f)*1300f);
+            scores[bin]+=Math.max(1,score);
+            bins[bin]++;
+        }
+        for(int i=0;i<scores.length;i++)if(scores[i]>bestScore){bestScore=scores[i];}
+        if(bestScore<=0)return defaultAccent;
+        int selected=0;for(int i=0;i<scores.length;i++)if(scores[i]==bestScore){selected=i;break;}
+        int hue=(selected/25)*30+15;
+        int sat=((selected/5)%5)*20+50;
+        int val=(selected%5)*20+50;
+        hsv[0]=hue;hsv[1]=Math.min(0.88f,sat/100f);hsv[2]=Math.min(0.92f,val/100f);
+        return 0xFF000000|(Color.HSVToColor(hsv)&0x00FFFFFF);
+    }
+    private int blendColor(int base,int tint,float amount){
+        return Color.rgb((int)(Color.red(base)*(1-amount)+Color.red(tint)*amount),
+            (int)(Color.green(base)*(1-amount)+Color.green(tint)*amount),
+            (int)(Color.blue(base)*(1-amount)+Color.blue(tint)*amount));
+    }
+    private void applyArtworkPalette(Bitmap bitmap){
+        if(palette!=-1)return;
+        ACCENT=extractArtworkColor(bitmap);
+        PANEL=blendColor(0xFF1A1E23,ACCENT,0.12f);
+        PANEL2=blendColor(0xFF252B32,ACCENT,0.20f);
+        if(root!=null)root.setBackgroundColor(BG);
+        if(play!=null){play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(BG);}
+        if(expandedPlay!=null){expandedPlay.setBackground(shape(ACCENT,dp(24),0,0));expandedPlay.setTextColor(BG);}
+        if(now!=null)now.setTextColor(ACCENT);
+        if(expandedTitle!=null)expandedTitle.setTextColor(ACCENT);
+        if(expandedLyricHint!=null)expandedLyricHint.setTextColor(ACCENT);
+        if(cover!=null)cover.setBackground(shape(PANEL2,dp(11),0,0));
+        if(expandedCover!=null)expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
+        if(seek!=null&&Build.VERSION.SDK_INT>=21)seek.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        if(expandedSeek!=null&&Build.VERSION.SDK_INT>=21)expandedSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+    }
     private void loadCover(final Track t){
         if(cover==null)return;
         cover.setImageDrawable(null);
@@ -565,6 +615,7 @@ public class MainActivity extends Activity {
                     if(backgroundUri==null&&expandedBackground!=null){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
                     return;
                 }
+                applyArtworkPalette(bmp);
                 if(cover!=null)cover.setImageBitmap(bmp);
                 if(expandedCover!=null)expandedCover.setImageBitmap(bmp);
                 if(backgroundUri==null&&expandedBackground!=null){
