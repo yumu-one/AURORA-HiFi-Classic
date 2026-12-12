@@ -220,13 +220,11 @@ public class MainActivity extends Activity {
         scroll.addView(queueColumn);expandedContent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     }
     private void showPlayerMode(){
-        lyricMode=false;expandedContent.removeAllViews();buildExpandedPlayerContent();
-    }
-    private void buildExpandedPlayerContent(){
-        // Rebuild the standard player without replacing the transition container.
-        expandedPage.removeView(expandedContent);
+        lyricMode=false;
+        root.removeView(expandedPage);
         buildExpandedPlayer();
         expandedPage.setVisibility(View.VISIBLE);
+        refreshExpandedLyrics();
     }
     private TextView control(String text,View.OnClickListener click){TextView v=label(text,20,TEXT,true);v.setGravity(Gravity.CENTER);v.setOnClickListener(click);return v;}
     private void expandPlayer(){
