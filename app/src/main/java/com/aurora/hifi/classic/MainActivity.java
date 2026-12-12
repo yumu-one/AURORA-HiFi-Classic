@@ -551,6 +551,7 @@ public class MainActivity extends Activity {
         if(expandedFooter!=null)expandedFooter.bringToFront();
         expandedLyricHint=null;
         refreshExpandedLyrics();
+        if(currentLyric>=0)updateLyricHighlight(currentLyric,true);
         scheduleLyricImmersion();
     }
 
