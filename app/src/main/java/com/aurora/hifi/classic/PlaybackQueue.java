@@ -5,10 +5,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Independent playback queue. The library remains owned by MainActivity;
- * this class owns only the ordered playback snapshot and current position.
- *
- * Repeat modes: REPEAT_OFF, REPEAT_ALL, REPEAT_ONE.
+ * Owns the playback order and current position independently from the library.
+ * The returned track lists are immutable snapshots; callers must use this API
+ * for every queue mutation.
  */
 public final class PlaybackQueue {
     public static final int REPEAT_OFF = 0;
@@ -32,7 +31,6 @@ public final class PlaybackQueue {
                 : (startIndex >= 0 && startIndex < tracks.size() ? startIndex : 0);
     }
 
-    /** Immutable snapshot: UI code cannot mutate the queue behind this model. */
     public List<Track> getTracks() {
         return Collections.unmodifiableList(new ArrayList<Track>(tracks));
     }
@@ -47,6 +45,10 @@ public final class PlaybackQueue {
     public int getCurrentIndex() { return currentIndex; }
     public Track getCurrentTrack() { return get(currentIndex); }
 
+    public int indexOf(Track track) {
+        return indexOfTrack(tracks, track);
+    }
+
     public boolean select(int position) {
         if (position < 0 || position >= tracks.size()) return false;
         currentIndex = position;
@@ -60,11 +62,16 @@ public final class PlaybackQueue {
         if (shuffleEnabled && orderBeforeShuffle != null) orderBeforeShuffle.add(track);
     }
 
+    public void addAll(List<Track> additions) {
+        if (additions == null) return;
+        for (Track track : additions) add(track);
+    }
+
     public boolean removeAt(int position) {
         if (position < 0 || position >= tracks.size()) return false;
         Track removed = tracks.remove(position);
         if (shuffleEnabled && orderBeforeShuffle != null) {
-            removeByUri(orderBeforeShuffle, removed);
+            removeTrack(orderBeforeShuffle, removed);
         }
         if (tracks.isEmpty()) currentIndex = -1;
         else if (position < currentIndex) currentIndex--;
@@ -72,20 +79,22 @@ public final class PlaybackQueue {
         return true;
     }
 
+    public boolean removeCurrent() {
+        return currentIndex >= 0 && removeAt(currentIndex);
+    }
+
     public boolean move(int from, int to) {
         if (from < 0 || from >= tracks.size() || to < 0 || to >= tracks.size()) return false;
         if (from == to) return true;
+
         Track current = getCurrentTrack();
         Track moved = tracks.remove(from);
         tracks.add(to, moved);
-        currentIndex = indexOfUri(tracks, current == null ? null : current.uri);
-        if (shuffleEnabled && orderBeforeShuffle != null) {
-            int old = indexOfUri(orderBeforeShuffle, moved.uri);
-            if (old >= 0) {
-                orderBeforeShuffle.remove(old);
-                orderBeforeShuffle.add(Math.min(to, orderBeforeShuffle.size()), moved);
-            }
-        }
+        currentIndex = indexOfTrack(tracks, current);
+
+        // A manual reorder is an explicit user-defined order. Keep it when
+        // shuffle is subsequently disabled instead of restoring a stale order.
+        if (shuffleEnabled) orderBeforeShuffle = new ArrayList<Track>(tracks);
         return true;
     }
 
@@ -98,7 +107,6 @@ public final class PlaybackQueue {
     }
 
     public boolean isShuffleEnabled() { return shuffleEnabled; }
-
     public void toggleShuffle() { setShuffleEnabled(!shuffleEnabled); }
 
     public void setShuffleEnabled(boolean enabled) {
@@ -117,7 +125,7 @@ public final class PlaybackQueue {
             shuffleEnabled = false;
         }
         currentIndex = current == null ? (tracks.isEmpty() ? -1 : 0)
-                : indexOfUri(tracks, current.uri);
+                : indexOfTrack(tracks, current);
     }
 
     public int getRepeatMode() { return repeatMode; }
@@ -145,18 +153,19 @@ public final class PlaybackQueue {
         return repeatMode == REPEAT_ALL && tracks.size() > 1 ? tracks.size() - 1 : 0;
     }
 
-    private static int indexOfUri(List<Track> list, String uri) {
-        if (uri == null) return -1;
+    private static int indexOfTrack(List<Track> list, Track target) {
+        if (target == null) return -1;
+        for (int i = 0; i < list.size(); i++) if (list.get(i) == target) return i;
+        if (target.uri == null) return -1;
         for (int i = 0; i < list.size(); i++) {
             Track item = list.get(i);
-            if (item != null && uri.equals(item.uri)) return i;
+            if (item != null && target.uri.equals(item.uri)) return i;
         }
         return -1;
     }
 
-    private static void removeByUri(List<Track> list, Track target) {
-        if (target == null) return;
-        int index = indexOfUri(list, target.uri);
+    private static void removeTrack(List<Track> list, Track target) {
+        int index = indexOfTrack(list, target);
         if (index >= 0) list.remove(index);
     }
 }
