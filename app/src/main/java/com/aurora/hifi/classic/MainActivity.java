@@ -476,6 +476,7 @@ public class MainActivity extends Activity {
             View divider=new View(this);divider.setBackgroundColor(0x223F4852);LinearLayout.LayoutParams divLp=new LinearLayout.LayoutParams(-1,dp(1));divLp.leftMargin=dp(48);queueColumn.addView(divider,divLp);
         }
         scroll.addView(queueColumn);LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1);scrollLp.topMargin=dp(8);expandedContent.addView(scroll,scrollLp);
+        if(expandedPage!=null)applyAccentToPlayerTree(expandedPage);
     }
     private void showPlayerMode(){
         lyricMode=false;
@@ -569,7 +570,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<expandedLyricViews.size();i++){
             TextView v=expandedLyricViews.get(i);int distance=active<0?3:Math.abs(i-active);
             v.animate().cancel();boolean selected=distance==0;
-            v.setTextColor(selected?TEXT:0xFF9AA3AC);
+            v.setTextColor(selected?ACCENT:blendColor(0xFF9AA3AC,ACCENT,0.18f));
             v.setText(buildLyricDisplayText(lyrics.get(i).text,selected));
             float scale=selected?1.08f:Math.max(0.92f,1f-distance*0.025f);
             v.animate().scaleX(scale).scaleY(scale).alpha(selected?1f:Math.max(0.22f,0.72f-distance*0.12f))
@@ -932,20 +933,56 @@ public class MainActivity extends Activity {
             (int)(Color.blue(base)*(1-amount)+Color.blue(tint)*amount));
     }
     private void applyArtworkPalette(Bitmap bitmap){
-        if(palette!=-1)return;
+        // Artwork supplies the accent for playback content in every color profile;
+        // the selected profile still controls the page background and surfaces.
         ACCENT=extractArtworkColor(bitmap);
         PANEL=blendColor(0xFF1A1E23,ACCENT,0.12f);
         PANEL2=blendColor(0xFF252B32,ACCENT,0.20f);
+        int softAccent=blendColor(TEXT,ACCENT,0.38f);
         if(root!=null)root.setBackgroundColor(BG);
-        if(play!=null){play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(BG);}
-        if(expandedPlay!=null){expandedPlay.setBackground(shape(ACCENT,dp(24),0,0));expandedPlay.setTextColor(BG);}
+        if(play!=null){play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(contrastColor(ACCENT));}
+        if(expandedPlay!=null){expandedPlay.setBackground(shape(ACCENT,dp(24),0,0));expandedPlay.setTextColor(contrastColor(ACCENT));}
         if(now!=null)now.setTextColor(ACCENT);
+        if(nowArtist!=null)nowArtist.setTextColor(softAccent);
         if(expandedTitle!=null)expandedTitle.setTextColor(ACCENT);
+        if(expandedArtist!=null)expandedArtist.setTextColor(softAccent);
         if(expandedLyricHint!=null)expandedLyricHint.setTextColor(ACCENT);
         if(cover!=null)cover.setBackground(shape(PANEL2,dp(11),0,0));
         if(expandedCover!=null)expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
-        if(seek!=null&&Build.VERSION.SDK_INT>=21)seek.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        if(expandedSeek!=null&&Build.VERSION.SDK_INT>=21)expandedSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        if(seek!=null&&Build.VERSION.SDK_INT>=21){
+            android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(ACCENT);
+            seek.setProgressTintList(tint);seek.setThumbTintList(tint);
+            seek.setProgressDrawable(new android.graphics.drawable.ClipDrawable(shape(ACCENT,dp(3),0,0),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL));
+        }
+        if(expandedSeek!=null&&Build.VERSION.SDK_INT>=21){
+            android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(ACCENT);
+            expandedSeek.setProgressTintList(tint);expandedSeek.setThumbTintList(tint);
+        }
+        if(expandedPage!=null)applyAccentToPlayerTree(expandedPage);
+    }
+    private int contrastColor(int color){
+        double luminance=(0.2126*Color.red(color)+0.7152*Color.green(color)+0.0722*Color.blue(color))/255.0;
+        return luminance>0.58?0xFF11151A:0xFFFFFFFF;
+    }
+    private void applyAccentToPlayerTree(View view){
+        if(view instanceof TextView){
+            TextView text=(TextView)view;
+            CharSequence value=text.getText();
+            if(value!=null){
+                String s=value.toString().trim();
+                boolean hasLetter=false,hasSymbol=false;
+                for(int i=0;i<s.length();i++){
+                    char ch=s.charAt(i);
+                    if(Character.isLetter(ch))hasLetter=true;
+                    else if(!Character.isWhitespace(ch)&&!Character.isDigit(ch))hasSymbol=true;
+                }
+                // Tint icon-only controls, leaving explanatory labels readable.
+                if(!hasLetter&&hasSymbol&&s.length()<=5)text.setTextColor(ACCENT);
+            }
+        }else if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)applyAccentToPlayerTree(group.getChildAt(i));
+        }
     }
     private void loadCover(final Track t){
         if(cover==null)return;
