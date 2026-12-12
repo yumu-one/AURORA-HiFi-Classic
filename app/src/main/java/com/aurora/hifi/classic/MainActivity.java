@@ -141,9 +141,7 @@ public class MainActivity extends Activity {
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
 
     private void requestAccess(){
-        if(Build.VERSION.SDK_INT>=30 && !Environment.isExternalStorageManager()){
-            status.setText("请授予所有文件访问权限，或选择音乐文件夹");scan();return;
-        }
+        if(Build.VERSION.SDK_INT>=30 && !Environment.isExternalStorageManager()) status.setText("请授予所有文件访问权限，或选择音乐文件夹");
         String permission = Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO" : Manifest.permission.READ_EXTERNAL_STORAGE;
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{permission},REQ_STORAGE); else scan();
     }
@@ -154,6 +152,7 @@ public class MainActivity extends Activity {
         catch(Exception e){try{startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}catch(Exception ignored){}}
     }
     private void chooseMusicFolder(){
+        if(Build.VERSION.SDK_INT<21){Toast.makeText(this,"文件夹选择需要 Android 5.0 或更高版本",Toast.LENGTH_LONG).show();return;}
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         try{startActivityForResult(i,REQ_FOLDER);}catch(Exception e){Toast.makeText(this,"系统不支持文件夹选择",Toast.LENGTH_SHORT).show();}
     }
