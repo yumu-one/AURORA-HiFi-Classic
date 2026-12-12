@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         english=getPreferences(0).getBoolean("english",false);
-        palette=getPreferences(0).getInt("palette",-1);
+        palette=0;
         blurAmount=getPreferences(0).getInt("background_blur",16);
         lyricFontSize=getPreferences(0).getInt("lyric_font_size",15);
         currentLyricFontSize=getPreferences(0).getInt("current_lyric_font_size",21);
@@ -980,25 +980,14 @@ public class MainActivity extends Activity {
         return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             != android.content.res.Configuration.UI_MODE_NIGHT_NO;
     }
-    private String paletteName(){
-        if(palette==-1)return "跟随系统";
-        String[] names={"曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"};
-        return names[Math.max(0,Math.min(3,palette))];
-    }
     private void applyPalette(){
-        if(palette==-1){
-            if(isSystemDark()){BG=0xFF101216;PANEL=0xFF1A1E23;PANEL2=0xFF252B32;TEXT=0xFFF2F3F4;MUTED=0xFF9AA2AB;ACCENT=0xFFD9E0E6;}
-            else{BG=0xFFF2F3F4;PANEL=0xFFFFFFFF;PANEL2=0xFFE6E9EC;TEXT=0xFF20252A;MUTED=0xFF68727C;ACCENT=0xFF465563;}
-        }else if(palette==1){BG=0xFF101820;PANEL=0xFF1B2935;PANEL2=0xFF26394A;ACCENT=0xFF79C7D8;}
-        else if(palette==2){BG=0xFF171014;PANEL=0xFF251820;PANEL2=0xFF35212C;ACCENT=0xFFE6A0B8;}
-        else if(palette==3){BG=0xFF10170F;PANEL=0xFF1B2819;PANEL2=0xFF293A25;ACCENT=0xFFB7D98B;}
-        else{BG=0xFF101216;PANEL=0xFF1A1E23;PANEL2=0xFF252B32;ACCENT=0xFFD9E0E6;}
+        BG=0xFF101216;PANEL=0xFF1A1E23;PANEL2=0xFF252B32;
+        TEXT=0xFFFFFFFF;MUTED=0xFFFFFFFF;ACCENT=0xFFD9E0E6;
     }
     private void showSettings(){
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(22),dp(8),dp(22),dp(12));panel.setBackgroundColor(palette==-1&&!isSystemDark()?0xFFF2F3F4:0xFF12171C);
         TextView heading=label(english?"PREFERENCES":"播放器设置",10,ACCENT,true);heading.setPadding(0,dp(8),0,dp(12));panel.addView(heading);
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
-        addSettingRow(panel,english?"Color profile":"颜色主题",paletteName(),()->showPaletteSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
@@ -1033,7 +1022,6 @@ public class MainActivity extends Activity {
     }
     private void saveMusicFolders(){StringBuilder value=new StringBuilder();for(Uri u:selectedTrees){if(value.length()>0)value.append((char)10);value.append(u.toString());}getPreferences(0).edit().putString("music_trees",value.toString()).apply();}
     private void showLanguageSettings(){final String[] a={"简体中文","English"};new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
-    private void showPaletteSettings(){final String[] names={"跟随系统","曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"};new android.app.AlertDialog.Builder(this).setTitle("颜色主题").setSingleChoiceItems(names,palette+1,(d,w)->{palette=w-1;getPreferences(0).edit().putInt("palette",palette).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
     private void applyMiniLayoutSettings(){
         if(miniPlayerBar!=null)miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));
@@ -1411,8 +1399,8 @@ public class MainActivity extends Activity {
         PANEL=blendColor(0xFF1A1E23,ACCENT,0.12f);
         PANEL2=blendColor(0xFF252B32,ACCENT,0.20f);
         // Keep typography neutral and naturally white; artwork color is reserved for icon accents.
-        final int titleInk=0xFFF5F3EF;
-        final int secondaryInk=0xFFD5D8DE;
+        final int titleInk=0xFFFFFFFF;
+        final int secondaryInk=0xFFFFFFFF;
         if(root!=null)root.setBackgroundColor(BG);
         if(play!=null){play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(0xFFF4F6FA);}
         if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(0xFFF4F6FA);}
