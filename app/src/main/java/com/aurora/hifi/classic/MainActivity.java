@@ -963,11 +963,17 @@ public class MainActivity extends Activity {
                     bounds.inJustDecodeBounds=true;
                     BitmapFactory.decodeByteArray(data,0,data.length,bounds);
                     if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+                    // Decode album artwork at display resolution instead of the old
+                    // 640px thumbnail cap. The immersive player renders edge-to-edge,
+                    // so a small RGB_565 bitmap becomes visibly soft when enlarged.
+                    android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+                    int target=Math.min(2560,Math.max(1440,Math.max(metrics.widthPixels,metrics.heightPixels)*2));
                     int sample=1;
-                    while(bounds.outWidth/sample>640||bounds.outHeight/sample>640)sample*=2;
+                    while(bounds.outWidth/sample>target||bounds.outHeight/sample>target)sample*=2;
                     BitmapFactory.Options opts=new BitmapFactory.Options();
                     opts.inSampleSize=sample;
-                    opts.inPreferredConfig=Bitmap.Config.RGB_565;
+                    opts.inPreferredConfig=Bitmap.Config.ARGB_8888;
+                    opts.inScaled=false;
                     return BitmapFactory.decodeByteArray(data,0,data.length,opts);
                 }catch(Throwable ignored){return null;}
                 finally{if(retriever!=null)try{retriever.release();}catch(Throwable ignored){}}
