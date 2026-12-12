@@ -288,22 +288,31 @@ public class MainActivity extends Activity {
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
         View dim=new View(this);dim.setBackgroundColor(0x66313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
-        expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(dp(28),dp(8),dp(28),dp(22));
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(0,0,0,dp(12));
-        TextView collapse=label("⌄",27,TEXT,false);collapse.setGravity(Gravity.CENTER);collapse.setOnClickListener(v->collapsePlayer());
-        TextView heading=label("NOW PLAYING",10,MUTED,true);heading.setGravity(Gravity.CENTER);
-        TextView more=label("•••",18,TEXT,true);more.setGravity(Gravity.CENTER);more.setOnClickListener(v->showSettings());
-        top.addView(collapse,new LinearLayout.LayoutParams(dp(44),dp(42)));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(42)));expandedContent.addView(top);
+        expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(0,0,0,dp(190));
+        // Halcyon-style immersive artwork: the album image starts at the very top edge,
+        // spans the display width, and softly dissolves into the player surface below.
         FrameLayout artworkFrame=new FrameLayout(this);
-        expandedCover=new ImageView(this);expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedCover.setBackground(shape(PANEL2,dp(14),0,0));
+        expandedCover=new ImageView(this);expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
-        // Halcyon default portrait player: square artwork, 28dp horizontal inset,
-        // and artwork height capped to 46% of the available display height.
-        int artworkSize=Math.min(getResources().getDisplayMetrics().widthPixels-dp(56),
-            (int)(getResources().getDisplayMetrics().heightPixels*0.46f));
-        LinearLayout.LayoutParams artworkLp=new LinearLayout.LayoutParams(artworkSize,artworkSize);
-        artworkLp.gravity=Gravity.CENTER_HORIZONTAL;
-        expandedContent.addView(artworkFrame,artworkLp);
+        View artworkFade=new View(this);
+        android.graphics.drawable.GradientDrawable fade=new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x000B0D10,0x000B0D10,0x660B0D10,BG});
+        artworkFade.setBackground(fade);
+        artworkFrame.addView(artworkFade,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(12),dp(34),dp(12),dp(8));
+        TextView collapse=label("⌄",27,0xFFFFFFFF,false);collapse.setGravity(Gravity.CENTER);
+        collapse.setBackground(shape(0x33202020,dp(22),0,0));collapse.setOnClickListener(v->collapsePlayer());
+        TextView heading=label("NOW PLAYING",10,0xFFFFFFFF,true);heading.setGravity(Gravity.CENTER);
+        TextView more=label("•••",18,0xFFFFFFFF,true);more.setGravity(Gravity.CENTER);
+        more.setBackground(shape(0x33202020,dp(22),0,0));more.setOnClickListener(v->showSettings());
+        top.addView(collapse,new LinearLayout.LayoutParams(dp(44),dp(42)));
+        top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(42)));
+        artworkFrame.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.66f));
+        expandedContent.addView(artworkFrame,new LinearLayout.LayoutParams(-1,artworkHeight));
         LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(2),dp(17),dp(2),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
         expandedTitle=label("尚未播放",25,TEXT,true);expandedArtist=label("本地音乐",18,MUTED,false);
@@ -332,7 +341,7 @@ public class MainActivity extends Activity {
         queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setVisibility(View.GONE);expandedContent.addView(queueColumn);
         controls.setVisibility(View.GONE);
         actions.setVisibility(View.GONE);
-        expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
+        expandedContent.setPadding(0,0,0,dp(190));
         expandedScroll.addView(expandedContent);
         expandedPage.addView(expandedScroll,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
@@ -487,9 +496,23 @@ public class MainActivity extends Activity {
     }
 
     private TextView control(String text,View.OnClickListener click){TextView v=label(text,20,TEXT,true);v.setGravity(Gravity.CENTER);v.setOnClickListener(click);return v;}
+    private void setImmersivePlayerWindow(boolean immersive){
+        if(Build.VERSION.SDK_INT>=21){
+            getWindow().setStatusBarColor(immersive?Color.TRANSPARENT:BG);
+            getWindow().setNavigationBarColor(BG);
+        }
+        if(Build.VERSION.SDK_INT>=19){
+            View decor=getWindow().getDecorView();
+            int flags=decor.getSystemUiVisibility();
+            int layoutFlags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            if(immersive)flags|=layoutFlags;else flags&=~layoutFlags;
+            decor.setSystemUiVisibility(flags);
+        }
+    }
+
     private void expandPlayer(){
         if(expandedPage==null||expandedPage.getVisibility()==View.VISIBLE||playerTransition)return;
-        playerTransition=true;refreshExpandedLyrics();expandedPage.setVisibility(View.VISIBLE);
+        playerTransition=true;setImmersivePlayerWindow(true);refreshExpandedLyrics();expandedPage.setVisibility(View.VISIBLE);
         expandedPage.setAlpha(1f);
         cover.post(()->{
             try{
@@ -513,7 +536,7 @@ public class MainActivity extends Activity {
         playerTransition=true;
         expandedPage.animate().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(260)
             .setInterpolator(new android.view.animation.AccelerateInterpolator())
-            .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);playerTransition=false;}).start();
+            .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);setImmersivePlayerWindow(false);playerTransition=false;}).start();
     }
     @Override public void onBackPressed(){if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
 
