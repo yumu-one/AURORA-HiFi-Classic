@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     private static final int REQ_STORAGE=41, REQ_LRC=42, REQ_FOLDER=43, REQ_ALL_FILES=44, REQ_BACKGROUND=45;
     private int BG=0xFF0B0D10, PANEL=0xFF15191E, PANEL2=0xFF1D232A;
     private int defaultAccent=0xFFD4DCE4;
-    private int TEXT=0xFFF0F2F4, MUTED=0xFF929BA5, ACCENT=0xFFD4DCE4;
+    private int TEXT=0xFFFFFFFF, MUTED=0xFFFFFFFF, ACCENT=0xFFFFFFFF;
     private boolean english=false, seeking=false, prepared=false;
     private int palette=0, index=-1, currentLyric=-1, blurAmount=16;
     private int lyricFontSize=15, currentLyricFontSize=21;
@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
         permission.setPadding(dp(12),dp(8),dp(4),dp(8));permission.setOnClickListener(v->requestAllFilesAccess());
         sourceRow.addView(source,new LinearLayout.LayoutParams(0,-2,1));sourceRow.addView(permission);page.addView(sourceRow);
         LinearLayout searchWrap=new LinearLayout(this);searchWrap.setGravity(Gravity.CENTER_VERTICAL);
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(Color.WHITE);
         search.setHint(english?"Search songs, artists, albums":"搜索歌曲、歌手、专辑");search.setTextSize(14);
         search.setPadding(dp(16),0,dp(16),0);glassSearch=search;search.setBackground(glassSurface(24));
         searchWrap.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));page.addView(searchWrap);
@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
         TextView playMini=iconControl("play",18,v->toggle());
         TextView nextMini=iconControl("next",18,v->nextTrack());
         mini.addView(previousMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
-        play=playMini;play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(0xFFF4F6FA);
+        play=playMini;play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(Color.WHITE);
         mini.addView(play,new LinearLayout.LayoutParams(dp(40),dp(40)));
         mini.addView(nextMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
         applyMiniLayoutSettings();
@@ -429,7 +429,7 @@ public class MainActivity extends Activity {
         TextView toggle=iconControl("pause",25,v->toggle());
         expandedPlay=toggle;
         TextView next=iconControl("next",22,v->nextTrack());
-        previous.setTextColor(0xFFE9EDF4);toggle.setTextColor(0xFFF4F6FA);next.setTextColor(0xFFE9EDF4);
+        previous.setTextColor(Color.WHITE);toggle.setTextColor(Color.WHITE);next.setTextColor(Color.WHITE);
         controls.addView(previous,new LinearLayout.LayoutParams(0,dp(54),1));
         controls.addView(toggle,new LinearLayout.LayoutParams(0,dp(54),1));
         controls.addView(next,new LinearLayout.LayoutParams(0,dp(54),1));
@@ -442,7 +442,7 @@ public class MainActivity extends Activity {
         TextView[] tabViews={lyricsTab,routeTab,queueTab};
         for(TextView tab:tabViews){
             tab.setGravity(Gravity.CENTER);
-            tab.setTextColor(0xFFD8DFEA);
+            tab.setTextColor(Color.WHITE);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(46),1);
             lp.leftMargin=dp(5);lp.rightMargin=dp(5);
             tabs.addView(tab,lp);
@@ -454,7 +454,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<tabViews.length;i++){
             boolean selected=(i==0&&active==1)||(i==2&&active==2);
             tabViews[i].setBackgroundColor(Color.TRANSPARENT);
-            tabViews[i].setTextColor(selected?0xFFFFFFFF:0xFFD8DFEA);
+            tabViews[i].setTextColor(Color.WHITE);
         }
         footer.addView(tabs);
         return footer;
@@ -640,7 +640,7 @@ public class MainActivity extends Activity {
         index=playbackQueue.getCurrentIndex();
         shuffleEnabled=playbackQueue.isShuffleEnabled();
         repeatMode=playbackQueue.getRepeatMode();
-        if(footerShuffle!=null)footerShuffle.setTextColor(shuffleEnabled?ACCENT:TEXT);
+        if(footerShuffle!=null)footerShuffle.setTextColor(Color.WHITE);
         if(footerRepeat!=null){
             if(footerRepeat instanceof AppleStyleIcon)((AppleStyleIcon)footerRepeat).setGlyph(repeatMode==PlaybackQueue.REPEAT_ONE?"repeat-one":"repeat");
             footerRepeat.setTextColor(repeatMode==PlaybackQueue.REPEAT_OFF?TEXT:ACCENT);
@@ -860,7 +860,7 @@ public class MainActivity extends Activity {
         int split=raw.indexOf('\n');
         if(split<0)return raw;
         SpannableStringBuilder styled=new SpannableStringBuilder(raw);
-        int secondaryColor=active?0xFFB8C0C9:0xFF89939E;
+        int secondaryColor=Color.WHITE;
         styled.setSpan(new RelativeSizeSpan(0.76f),split,raw.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new ForegroundColorSpan(secondaryColor),split,raw.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return styled;
@@ -872,7 +872,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<expandedLyricViews.size();i++){
             TextView v=expandedLyricViews.get(i);int distance=active<0?3:Math.abs(i-active);
             v.animate().cancel();boolean selected=distance==0;
-            v.setTextColor(selected?ACCENT:blendColor(0xFF9AA3AC,ACCENT,0.18f));
+            v.setTextColor(Color.WHITE);
             v.setText(buildLyricDisplayText(lyrics.get(i).text,selected));
             float scale=selected?1.08f:Math.max(0.90f,1f-distance*0.018f);
             float focusAlpha=selected?1f:Math.max(0.12f,0.78f-distance*0.14f);
@@ -984,7 +984,7 @@ public class MainActivity extends Activity {
     }
     private void applyPalette(){
         BG=0xFF101216;PANEL=0xFF1A1E23;PANEL2=0xFF252B32;
-        TEXT=0xFFFFFFFF;MUTED=0xFFFFFFFF;ACCENT=0xFFD9E0E6;
+        TEXT=Color.WHITE;MUTED=Color.WHITE;ACCENT=Color.WHITE;
     }
     private void showSettings(){
         if(root==null||settingsOpen)return;
@@ -1214,7 +1214,7 @@ public class MainActivity extends Activity {
         void setCornerRadius(float radius){cornerRadius=radius;if(Build.VERSION.SDK_INT>=21)invalidateOutline();}
     }
 
-    private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(Color.WHITE);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private GradientDrawable shape(int color,int radius,int stroke,int width){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);if(width>0)d.setStroke(width,stroke);return d;}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private void filter(String q){if(adapter==null)return;String s=q==null?"":q.trim().toLowerCase(Locale.ROOT);List<Track> out=new ArrayList<Track>();for(Track t:tracks){String v=(t.title+" "+t.artist+" "+t.album).toLowerCase(Locale.ROOT);if(v.contains(s))out.add(t);}adapter.setTracks(out);if(status!=null)status.setText(out.size()+" 首曲目  /  本地文件");}
@@ -1489,8 +1489,8 @@ public class MainActivity extends Activity {
         final int titleInk=0xFFFFFFFF;
         final int secondaryInk=0xFFFFFFFF;
         if(root!=null)root.setBackgroundColor(BG);
-        if(play!=null){play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(0xFFF4F6FA);}
-        if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(0xFFF4F6FA);}
+        if(play!=null){play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(Color.WHITE);}
+        if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(Color.WHITE);}
         if(now!=null)now.setTextColor(titleInk);
         if(nowArtist!=null)nowArtist.setTextColor(secondaryInk);
         if(expandedTitle!=null)expandedTitle.setTextColor(titleInk);
@@ -1503,10 +1503,7 @@ public class MainActivity extends Activity {
         stylePlaybackSeekBar(expandedSeek);
         if(expandedPage!=null)applyAccentToPlayerTree(expandedPage);
     }
-    private int contrastColor(int color){
-        double luminance=(0.2126*Color.red(color)+0.7152*Color.green(color)+0.0722*Color.blue(color))/255.0;
-        return luminance>0.58?0xFF11151A:0xFFFFFFFF;
-    }
+    private int contrastColor(int color){return Color.WHITE;}
     private void applyAccentToPlayerTree(View view){
         if(view instanceof TextView){
             TextView text=(TextView)view;
@@ -1520,7 +1517,7 @@ public class MainActivity extends Activity {
                     else if(!Character.isWhitespace(ch)&&!Character.isDigit(ch))hasSymbol=true;
                 }
                 // Tint icon-only controls, leaving explanatory labels readable.
-                if(!hasLetter&&hasSymbol&&s.length()<=5)text.setTextColor(ACCENT);
+                if(!hasLetter&&hasSymbol&&s.length()<=5)text.setTextColor(Color.WHITE);
             }
         }else if(view instanceof android.view.ViewGroup){
             android.view.ViewGroup group=(android.view.ViewGroup)view;
