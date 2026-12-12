@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private TrackAdapter adapter;
     private TextView status,now,nowArtist,lyric,time,play,expandedTitle,expandedArtist,expandedTime,expandedPlay,expandedLyricHint;
     private ImageView cover, expandedCover, backgroundImage, expandedBackground;
+    private View expandedBackdropTint;
     private FrameLayout root, expandedPage;
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll;
@@ -275,9 +276,9 @@ public class MainActivity extends Activity {
     private LinearLayout buildSharedPlaybackFooter(){
         LinearLayout footer=new LinearLayout(this);
         footer.setOrientation(LinearLayout.VERTICAL);
-        footer.setPadding(dp(20),dp(10),dp(20),dp(14));
+        footer.setPadding(dp(20),dp(10),dp(20),dp(10));
         footer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x00202730,0xE6101318,0xF2101318}));
+            new int[]{0x00121C30,0x8C101A2D,0xE6101B30,0xF20B172A}));
         SeekBar bar=expandedSeek;
         if(bar==null)bar=createSeek();
         if(bar.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)bar.getParent()).removeView(bar);
@@ -300,20 +301,15 @@ public class MainActivity extends Activity {
         footer.addView(details);
         LinearLayout controls=new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
-        controls.setPadding(0,dp(7),0,dp(5));
-        footerShuffle=iconControl("shuffle",20,v->toggleShuffle());
-        footerRepeat=iconControl(repeatMode==PlaybackQueue.REPEAT_ONE?"repeat-one":"repeat",20,v->cycleRepeat());
-        footerShuffle.setTextColor(shuffleEnabled?ACCENT:TEXT);
-        footerRepeat.setTextColor(repeatMode==PlaybackQueue.REPEAT_OFF?TEXT:ACCENT);
+        controls.setPadding(0,dp(10),0,dp(8));
         TextView previous=iconControl("previous",22,v->previousTrack());
         TextView toggle=iconControl("pause",25,v->toggle());
         expandedPlay=toggle;
         TextView next=iconControl("next",22,v->nextTrack());
-        controls.addView(footerShuffle,new LinearLayout.LayoutParams(dp(42),dp(48)));
-        controls.addView(previous,new LinearLayout.LayoutParams(dp(56),dp(48)));
-        controls.addView(toggle,new LinearLayout.LayoutParams(dp(76),dp(48)));
-        controls.addView(next,new LinearLayout.LayoutParams(dp(56),dp(48)));
-        controls.addView(footerRepeat,new LinearLayout.LayoutParams(dp(42),dp(48)));
+        previous.setTextColor(0xFFE9EDF4);toggle.setTextColor(0xFFF4F6FA);next.setTextColor(0xFFE9EDF4);
+        controls.addView(previous,new LinearLayout.LayoutParams(0,dp(54),1));
+        controls.addView(toggle,new LinearLayout.LayoutParams(0,dp(54),1));
+        controls.addView(next,new LinearLayout.LayoutParams(0,dp(54),1));
         footer.addView(controls);
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER);
@@ -323,7 +319,8 @@ public class MainActivity extends Activity {
         TextView[] tabViews={lyricsTab,routeTab,queueTab};
         for(TextView tab:tabViews){
             tab.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
+            tab.setTextColor(0xFFD8DFEA);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(46),1);
             lp.leftMargin=dp(5);lp.rightMargin=dp(5);
             tabs.addView(tab,lp);
         }
@@ -333,8 +330,8 @@ public class MainActivity extends Activity {
         int active=expandedSubMode;
         for(int i=0;i<tabViews.length;i++){
             boolean selected=(i==0&&active==1)||(i==2&&active==2);
-            tabViews[i].setBackground(shape(selected?ACCENT:0x33252B32,dp(13),selected?0:0x335D6873,selected?0:1));
-            tabViews[i].setTextColor(selected?BG:TEXT);
+            tabViews[i].setBackgroundColor(Color.TRANSPARENT);
+            tabViews[i].setTextColor(selected?0xFFFFFFFF:0xFFD8DFEA);
         }
         footer.addView(tabs);
         return footer;
@@ -349,7 +346,11 @@ public class MainActivity extends Activity {
     private void buildExpandedPlayer(){
         expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
-        View dim=new View(this);dim.setBackgroundColor(0x66313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
+        View dim=new View(this);dim.setBackgroundColor(0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
+        expandedBackdropTint=new View(this);
+        expandedBackdropTint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00000000,0x18202B43,0xA817243D,0xF20D172B}));
+        expandedPage.addView(expandedBackdropTint,new FrameLayout.LayoutParams(-1,-1));
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(0,0,0,dp(190));
         // Halcyon-style immersive artwork: the album image starts at the very top edge,
@@ -377,11 +378,11 @@ public class MainActivity extends Activity {
         top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(42)));
         artworkFrame.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
-        int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.66f));
+        int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.61f));
         expandedContent.addView(artworkFrame,new LinearLayout.LayoutParams(-1,artworkHeight));
         LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(2),dp(17),dp(2),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
-        expandedTitle=label("尚未播放",25,TEXT,true);expandedArtist=label("本地音乐",18,MUTED,false);
+        expandedTitle=label("尚未播放",25,0xFFF4F5F8,true);expandedArtist=label("本地音乐",18,0xFFB8C0CC,false);
         setMarquee(expandedTitle);setMarquee(expandedArtist);
         songMeta.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songMeta.addView(expandedArtist,artistLp);
         songInfo.addView(songMeta,new LinearLayout.LayoutParams(0,-2,1));
@@ -1169,11 +1170,11 @@ public class MainActivity extends Activity {
         int softAccent=blendColor(TEXT,ACCENT,0.38f);
         if(root!=null)root.setBackgroundColor(BG);
         if(play!=null){play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(contrastColor(ACCENT));}
-        if(expandedPlay!=null){expandedPlay.setBackground(shape(ACCENT,dp(24),0,0));expandedPlay.setTextColor(contrastColor(ACCENT));}
+        if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(0xFFF4F6FA);}
         if(now!=null)now.setTextColor(ACCENT);
         if(nowArtist!=null)nowArtist.setTextColor(softAccent);
-        if(expandedTitle!=null)expandedTitle.setTextColor(ACCENT);
-        if(expandedArtist!=null)expandedArtist.setTextColor(softAccent);
+        if(expandedTitle!=null)expandedTitle.setTextColor(0xFFF4F5F8);
+        if(expandedArtist!=null)expandedArtist.setTextColor(0xFFB8C0CC);
         if(expandedLyricHint!=null)expandedLyricHint.setTextColor(ACCENT);
         if(cover!=null)cover.setBackground(shape(PANEL2,dp(11),0,0));
         if(expandedCover!=null)expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
@@ -1264,7 +1265,7 @@ public class MainActivity extends Activity {
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
-    private void toggle(){if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();play.setText("▶");expandedPlay.setText("▶");}else{player.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");}}
+    private void toggle(){if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{player.start();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}}
     private void previousTrack(){int previous=playbackQueue.getPreviousIndex();if(previous>=0)playTrack(previous);}
     private void nextTrack(){int next=playbackQueue.getNextIndex();if(next>=0)playTrack(next);}
     private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&player!=null)try{int d=player.getDuration(),p=player.getCurrentPosition();if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
