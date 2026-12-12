@@ -1231,15 +1231,17 @@ public class MainActivity extends Activity {
         ACCENT=extractArtworkColor(bitmap);
         PANEL=blendColor(0xFF1A1E23,ACCENT,0.12f);
         PANEL2=blendColor(0xFF252B32,ACCENT,0.20f);
-        int softAccent=blendColor(TEXT,ACCENT,0.38f);
+        // Keep typography neutral and naturally white; artwork color is reserved for icon accents.
+        final int titleInk=0xFFF5F3EF;
+        final int secondaryInk=0xFFD5D8DE;
         if(root!=null)root.setBackgroundColor(BG);
         if(play!=null){play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(0xFFF4F6FA);}
         if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(0xFFF4F6FA);}
-        if(now!=null)now.setTextColor(ACCENT);
-        if(nowArtist!=null)nowArtist.setTextColor(softAccent);
-        if(expandedTitle!=null)expandedTitle.setTextColor(ACCENT);
-        if(expandedArtist!=null)expandedArtist.setTextColor(softAccent);
-        if(expandedLyricHint!=null)expandedLyricHint.setTextColor(ACCENT);
+        if(now!=null)now.setTextColor(titleInk);
+        if(nowArtist!=null)nowArtist.setTextColor(secondaryInk);
+        if(expandedTitle!=null)expandedTitle.setTextColor(titleInk);
+        if(expandedArtist!=null)expandedArtist.setTextColor(secondaryInk);
+        if(expandedLyricHint!=null)expandedLyricHint.setTextColor(secondaryInk);
         if(cover!=null)cover.setBackground(shape(PANEL2,dp(11),0,0));
         if(expandedCover!=null)expandedCover.setBackgroundColor(Color.TRANSPARENT);
         // Keep the playback timeline neutral-white like the reference UI; artwork accent is reserved for labels and metadata.
