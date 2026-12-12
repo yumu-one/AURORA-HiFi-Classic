@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     private LinearLayout miniPlayerBar, miniSongMeta;
     private FrameLayout miniCoverFrame;
     private View glassSettingsPanel;
-    private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3, miniBarHeightDp=64, miniCoverSizeDp=48, glassStrength=72;
+    private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3, miniBarHeightDp=64, miniCoverSizeDp=48, glassStrength=72, settingsGlassStrength=72;
     private int immersiveFooterOffsetDp=0,immersiveInfoOffsetDp=0,immersiveInfoTextSize=27,immersiveInfoGapDp=7,immersiveFooterScale=104;
     private boolean lyricImmersive=false;
     private Runnable lyricImmersiveTask;
@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
         miniInfoTextSize=getPreferences(0).getInt("mini_info_size",13);
         miniInfoGapDp=getPreferences(0).getInt("mini_info_gap",3);
         miniBarHeightDp=getPreferences(0).getInt("mini_bar_height",64);miniCoverSizeDp=getPreferences(0).getInt("mini_cover_size",48);
-        glassStrength=getPreferences(0).getInt("glass_strength",72);
+        glassStrength=getPreferences(0).getInt("glass_strength",72);settingsGlassStrength=getPreferences(0).getInt("settings_glass_strength",72);
         immersiveFooterOffsetDp=getPreferences(0).getInt("immersive_footer_offset",0);immersiveInfoOffsetDp=getPreferences(0).getInt("immersive_info_offset",0);immersiveInfoTextSize=getPreferences(0).getInt("immersive_info_size",27);immersiveInfoGapDp=getPreferences(0).getInt("immersive_info_gap",7);immersiveFooterScale=getPreferences(0).getInt("immersive_footer_scale",104);
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
@@ -290,7 +290,8 @@ public class MainActivity extends Activity {
         wrap.addView(caption,textLp);return wrap;
     }
 
-    private android.graphics.drawable.Drawable glassPanel(){
+    private android.graphics.drawable.Drawable glassPanel(){ return glassPanel(glassStrength); }
+    private android.graphics.drawable.Drawable glassPanel(int strength){
         boolean light=palette==-1&&!isSystemDark();
         // Neutral smoked glass: avoid near-white in light mode and near-black in dark mode.
         GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -299,7 +300,7 @@ public class MainActivity extends Activity {
                 :new int[]{0xB94D5660,0xB23E4650,0xB94D5660});
         // Full capsule silhouette: both left and right ends stay completely rounded.
         glass.setCornerRadius(dp(999));
-        int alpha=105+(Math.max(0,Math.min(100,glassStrength))*110/100);
+        int alpha=105+(Math.max(0,Math.min(100,strength))*110/100);
         glass.setAlpha(Math.min(245,alpha));
         glass.setStroke(dp(1),light?0x66717C87:0x667F8A96);
         return glass;
@@ -1039,7 +1040,7 @@ public class MainActivity extends Activity {
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(1);
         panel.setPadding(dp(4),dp(12),dp(4),dp(18));
-        panel.setBackground(glassPanel());
+        panel.setBackground(glassPanel(settingsGlassStrength));
         glassSettingsPanel=panel;
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
@@ -1080,7 +1081,7 @@ public class MainActivity extends Activity {
         d.setStroke(dp(1),Color.argb(edge,151,164,177));
         return d;
     }
-    private void applyGlassSettings(){ refreshGlassBackdrops(); }
+    private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }
     private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
         private final Bitmap bitmap; private final float radius; private final int strength;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -1126,9 +1127,10 @@ public class MainActivity extends Activity {
                 int rr=Math.min(bw,(int)(l+v.getWidth()*scale)),bb=Math.min(bh,(int)(t+v.getHeight()*scale));
                 if(rr<=l||bb<=t)continue;
                 Bitmap crop=Bitmap.createBitmap(snapshot,l,t,rr-l,bb-t);
-                Bitmap blurred=blurBackdrop(crop,Math.max(2f,glassStrength*.22f));
+                int strength=v==glassSettingsPanel?settingsGlassStrength:glassStrength;
+                Bitmap blurred=blurBackdrop(crop,Math.max(2f,strength*.22f));
                 float rad=v==miniPlayerBar?999f:(v==glassSource?18f:(v==glassSearch?24f:(v==glassNav?30f:22f)));
-                v.setBackground(new BackdropGlassDrawable(blurred,rad,glassStrength));
+                v.setBackground(new BackdropGlassDrawable(blurred,rad,strength));
             }
             snapshot.recycle();
         },100);
@@ -1147,25 +1149,39 @@ public class MainActivity extends Activity {
     }
     private void showGlassSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(14),dp(22),dp(8));
-        TextView value=label("玻璃效果强度："+glassStrength+" / 100",13,TEXT,true);
-        TextView note=label("调节模块后方真实背景的高斯模糊强度；不改变播放器背景图片本身。",11,MUTED,false);
-        note.setPadding(0,dp(6),0,dp(10));
-        SeekBar slider=new SeekBar(this);slider.setMax(100);slider.setProgress(glassStrength);
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+        TextView moduleValue=label("底栏 / 本地文件 / 搜索模糊："+glassStrength+" / 100",13,TEXT,true);
+        TextView moduleNote=label("只调整主页底栏、本地文件和搜索模块，不影响设置页面。",11,MUTED,false);
+        moduleNote.setPadding(0,dp(6),0,dp(8));
+        SeekBar moduleSlider=new SeekBar(this);moduleSlider.setMax(100);moduleSlider.setProgress(glassStrength);
+        moduleSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar b){}
             public void onStopTrackingTouch(SeekBar b){}
-            public void onProgressChanged(SeekBar b,int p,boolean fromUser){value.setText("玻璃效果强度："+p+" / 100");}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){moduleValue.setText("底栏 / 本地文件 / 搜索模糊："+p+" / 100");}
         });
-        box.addView(value);box.addView(note);box.addView(slider);
-        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("模块玻璃效果").setView(box)
+        TextView settingsValue=label("设置页面模糊："+settingsGlassStrength+" / 100",13,TEXT,true);
+        settingsValue.setPadding(0,dp(14),0,0);
+        TextView settingsNote=label("单独调整设置页面的高斯模糊，和其他模块互不影响。",11,MUTED,false);
+        settingsNote.setPadding(0,dp(6),0,dp(8));
+        SeekBar settingsSlider=new SeekBar(this);settingsSlider.setMax(100);settingsSlider.setProgress(settingsGlassStrength);
+        settingsSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){settingsValue.setText("设置页面模糊："+p+" / 100");}
+        });
+        box.addView(moduleValue);box.addView(moduleNote);box.addView(moduleSlider);
+        box.addView(settingsValue);box.addView(settingsNote);box.addView(settingsSlider);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("模块背景高斯模糊").setView(box)
             .setPositiveButton("应用",null).setNegativeButton("取消",null).setNeutralButton("恢复默认",null).create();
         dialog.setOnShowListener(d->{
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-                glassStrength=slider.getProgress();getPreferences(0).edit().putInt("glass_strength",glassStrength).apply();applyGlassSettings();dialog.dismiss();
+                glassStrength=moduleSlider.getProgress();settingsGlassStrength=settingsSlider.getProgress();
+                getPreferences(0).edit().putInt("glass_strength",glassStrength).putInt("settings_glass_strength",settingsGlassStrength).apply();
+                applyGlassSettings();dialog.dismiss();
             });
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-                glassStrength=72;slider.setProgress(72);value.setText("玻璃效果强度：72 / 100");
-                getPreferences(0).edit().putInt("glass_strength",72).apply();applyGlassSettings();
+                glassStrength=72;settingsGlassStrength=72;moduleSlider.setProgress(72);settingsSlider.setProgress(72);
+                moduleValue.setText("底栏 / 本地文件 / 搜索模糊：72 / 100");settingsValue.setText("设置页面模糊：72 / 100");
+                getPreferences(0).edit().putInt("glass_strength",72).putInt("settings_glass_strength",72).apply();applyGlassSettings();
             });
         });
         dialog.show();
