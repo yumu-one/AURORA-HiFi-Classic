@@ -44,7 +44,12 @@ public class MainActivity extends Activity {
     private TextView status,now,nowArtist,lyric,time,play,expandedTitle,expandedArtist,expandedTime,expandedPlay,expandedLyricHint;
     private ImageView cover, expandedCover, backgroundImage, expandedBackground;
     private View expandedBackdropTint;
-    private FrameLayout root, expandedPage;
+    private FrameLayout root, expandedPage, expandedArtworkFrame;
+    private View expandedArtworkSurface;
+    private int expandedArtworkBaseHeight, expandedArtworkMaxHeight;
+    private float artworkZoomProgress=0f, artworkTouchDownY;
+    private boolean artworkDragging=false;
+    private android.animation.ValueAnimator artworkZoomAnimator;
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll, playerScroll;
     private FrameLayout lyricLayer;
@@ -460,13 +465,24 @@ public class MainActivity extends Activity {
         // No second opaque color wash: the cover's own alpha mask reveals the palette backdrop. 
         expandedBackdropTint.setBackgroundColor(0x14071327);
         expandedPage.addView(expandedBackdropTint,new FrameLayout.LayoutParams(-1,-1));
+        // The lower player surface grows behind the artwork as it is pulled open.
+        // A user-selected background remains untouched; only the default artwork
+        // backdrop receives this subtle bottom-up surface.
+        expandedArtworkSurface=new View(this);
+        android.graphics.drawable.GradientDrawable playerSurface=new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x000B172A,0x30101D35,0xE6101B30,0xF20B172A});
+        expandedArtworkSurface.setBackground(playerSurface);
+        expandedArtworkSurface.setAlpha(0f);
+        expandedPage.addView(expandedArtworkSurface,new FrameLayout.LayoutParams(-1,-1));
         expandedScroll=new ScrollView(this);playerScroll=expandedScroll;lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(0,0,0,dp(190));
         // Halcyon-style immersive artwork: the album image starts at the very top edge,
         // spans the display width, and softly dissolves into the player surface below.
-        FrameLayout artworkFrame=new FrameLayout(this);
+        FrameLayout artworkFrame=new FrameLayout(this);expandedArtworkFrame=artworkFrame;
         expandedCover=new ArtworkFadeImageView();expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
+        expandedCover.setOnTouchListener((view,event)->handleArtworkZoomTouch(event));
         expandedHiResBadge=createHiResBadge(true);
         FrameLayout.LayoutParams hiResLp=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.BOTTOM);
         hiResLp.setMargins(0,0,dp(20),dp(26));artworkFrame.addView(expandedHiResBadge,hiResLp);
@@ -482,6 +498,8 @@ public class MainActivity extends Activity {
         top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(42)));
         artworkFrame.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.61f));
+        expandedArtworkBaseHeight=artworkHeight;
+        expandedArtworkMaxHeight=getResources().getDisplayMetrics().heightPixels;
         expandedContent.addView(artworkFrame,new LinearLayout.LayoutParams(-1,artworkHeight));
         LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(4),dp(2),dp(4),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
@@ -521,6 +539,49 @@ public class MainActivity extends Activity {
         applyAccentToPlayerTree(expandedPage);
     }
 
+    private boolean handleArtworkZoomTouch(android.view.MotionEvent event){
+        switch(event.getActionMasked()){
+            case android.view.MotionEvent.ACTION_DOWN:
+                if(artworkZoomAnimator!=null)artworkZoomAnimator.cancel();
+                artworkTouchDownY=event.getRawY();artworkDragging=false;return true;
+            case android.view.MotionEvent.ACTION_MOVE:{
+                float dy=artworkTouchDownY-event.getRawY();
+                if(Math.abs(dy)>dp(5))artworkDragging=true;
+                if(artworkDragging){
+                    float range=Math.max(1,expandedArtworkMaxHeight-expandedArtworkBaseHeight);
+                    float next=Math.max(0f,Math.min(1f,artworkZoomProgress+(-dy/range)));
+                    artworkTouchDownY=event.getRawY();
+                    applyArtworkZoom(next);
+                }
+                return true;
+            }
+            case android.view.MotionEvent.ACTION_UP:
+                if(!artworkDragging)animateArtworkZoom(artworkZoomProgress>0.5f?0f:1f,220);
+                else animateArtworkZoom(artworkZoomProgress>=0.48f?1f:0f,180);
+                return true;
+            case android.view.MotionEvent.ACTION_CANCEL:
+                animateArtworkZoom(artworkZoomProgress>=0.5f?1f:0f,180);return true;
+        }
+        return true;
+    }
+    private void applyArtworkZoom(float progress){
+        artworkZoomProgress=Math.max(0f,Math.min(1f,progress));
+        if(expandedArtworkFrame!=null){
+            int h=(int)(expandedArtworkBaseHeight+(expandedArtworkMaxHeight-expandedArtworkBaseHeight)*artworkZoomProgress);
+            android.view.ViewGroup.LayoutParams lp=expandedArtworkFrame.getLayoutParams();
+            if(lp!=null&&lp.height!=h){lp.height=h;expandedArtworkFrame.setLayoutParams(lp);}
+        }
+        // Never replace or tint a custom user background during the cover morph.
+        if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(backgroundUri==null?artworkZoomProgress:0f);
+    }
+    private void animateArtworkZoom(float target,long duration){
+        if(artworkZoomAnimator!=null)artworkZoomAnimator.cancel();
+        artworkZoomAnimator=android.animation.ValueAnimator.ofFloat(artworkZoomProgress,target);
+        artworkZoomAnimator.setDuration(duration);
+        artworkZoomAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        artworkZoomAnimator.addUpdateListener(a->applyArtworkZoom((Float)a.getAnimatedValue()));
+        artworkZoomAnimator.start();
+    }
     private void showLyricMode(){
         lyricMode=true;expandedSubMode=1;lyricImmersive=false;
         if(lyricImmersiveTask!=null)handler.removeCallbacks(lyricImmersiveTask);
