@@ -264,6 +264,7 @@ public class MainActivity extends Activity {
         expandedContent.addView(artworkFrame,artworkLp);
         LinearLayout songInfo=new LinearLayout(this);songInfo.setOrientation(1);songInfo.setPadding(dp(2),dp(22),dp(2),dp(6));
         expandedTitle=label("尚未播放",22,TEXT,true);expandedArtist=label("本地音乐",13,MUTED,false);
+        setMarquee(expandedTitle);setMarquee(expandedArtist);
         songInfo.addView(expandedTitle);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(5);songInfo.addView(expandedArtist,artistLp);expandedContent.addView(songInfo);
         expandedSeek=createSeek();LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(30));seekLp.topMargin=dp(8);expandedContent.addView(expandedSeek,seekLp);
         LinearLayout details=new LinearLayout(this);details.setGravity(Gravity.CENTER_VERTICAL);
