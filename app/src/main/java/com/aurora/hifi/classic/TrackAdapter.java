@@ -2,7 +2,6 @@ package com.aurora.hifi.classic;
 
 import android.content.Context;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,15 +22,17 @@ public class TrackAdapter extends BaseAdapter {
     public long getItemId(int p){return tracks.get(p).id;}
     public View getView(int p,View v,ViewGroup parent){
         Track t=tracks.get(p);
-        LinearLayout row=new LinearLayout(context);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(12),dp(7),dp(12));
-        TextView number=new TextView(context);number.setText(String.format("%02d",p+1));number.setTextColor(0xFF78828D);number.setTextSize(11);number.setGravity(Gravity.CENTER);
-        GradientDrawable tile=new GradientDrawable();tile.setColor(0xFF20262D);tile.setCornerRadius(dp(9));number.setBackground(tile);row.addView(number,new LinearLayout.LayoutParams(dp(38),dp(38)));
-        LinearLayout meta=new LinearLayout(context);meta.setOrientation(LinearLayout.VERTICAL);meta.setPadding(dp(13),0,dp(8),0);
-        TextView title=new TextView(context);title.setText(t.title);title.setTextColor(0xFFE8EBEF);title.setTextSize(14);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        TextView sub=new TextView(context);sub.setText((t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist)+"  ·  "+(t.album==null?"":t.album));sub.setTextColor(0xFF89939E);sub.setTextSize(10);sub.setSingleLine(true);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout row=new LinearLayout(context);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(2),dp(13),dp(3),dp(13));
+        TextView number=new TextView(context);number.setText(String.format("%02d",p+1));number.setTextColor(0xFF727C86);number.setTextSize(10);number.setGravity(Gravity.CENTER);
+        row.addView(number,new LinearLayout.LayoutParams(dp(34),-2));
+        LinearLayout meta=new LinearLayout(context);meta.setOrientation(LinearLayout.VERTICAL);meta.setPadding(dp(10),0,dp(8),0);
+        TextView title=new TextView(context);title.setText(t.title);title.setTextColor(0xFFE8EBEF);title.setTextSize(14);title.setTypeface(Typeface.DEFAULT,Typeface.NORMAL);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextView sub=new TextView(context);sub.setText((t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist)+"  —  "+(t.album==null?"":t.album));sub.setTextColor(0xFF89939E);sub.setTextSize(10);sub.setSingleLine(true);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         meta.addView(title);meta.addView(sub);row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        TextView duration=new TextView(context);duration.setText(Track.formatTime(t.duration));duration.setTextColor(0xFF89939E);duration.setTextSize(11);row.addView(duration);
-        return row;
+        TextView duration=new TextView(context);duration.setText(Track.formatTime(t.duration));duration.setTextColor(0xFF89939E);duration.setTextSize(10);row.addView(duration);
+        View divider=new View(context);divider.setBackgroundColor(0x33252B32);
+        LinearLayout wrap=new LinearLayout(context);wrap.setOrientation(1);wrap.addView(row);wrap.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
+        return wrap;
     }
     private int dp(float v){return (int)(v*context.getResources().getDisplayMetrics().density+0.5f);}
 }
