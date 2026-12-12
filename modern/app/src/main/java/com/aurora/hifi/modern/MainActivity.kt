@@ -87,7 +87,10 @@ class MainActivity : ComponentActivity() {
                     position = position, duration = duration, message = message,
                     onScan = ::requestLibraryAccess, onPlay = ::playTrack,
                     onToggle = ::togglePlayback, onPrevious = { skip(-1) },
-                    onNext = { skip(1) }, onSeek = ::seekTo
+                    onNext = { skip(1) }, onSeek = ::seekTo,
+                    english = english, palette = palette,
+                    onLanguage = { english = it; getPreferences(0).edit().putBoolean("english", it).apply() },
+                    onPalette = { palette = it; applyPalette(it); getPreferences(0).edit().putInt("palette", it).apply() }
                 )
             }
         }
