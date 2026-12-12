@@ -353,18 +353,25 @@ public class MainActivity extends Activity {
         refreshExpandedLyrics();
     }
 
+    private void syncPlaybackState(){
+        index=playbackQueue.getCurrentIndex();
+        shuffleEnabled=playbackQueue.isShuffleEnabled();
+        repeatMode=playbackQueue.getRepeatMode();
+    }
+
     private void toggleShuffle(){
         if(playbackQueue.size()<2)return;
         playbackQueue.toggleShuffle();
-        shuffleEnabled=playbackQueue.isShuffleEnabled();
-        index=playbackQueue.getCurrentIndex();
+        syncPlaybackState();
         if(expandedSubMode==2&&expandedPage.getVisibility()==View.VISIBLE)showQueueMode();
     }
 
     private void cycleRepeat(){
-        repeatMode=playbackQueue.cycleRepeatMode();
-        String label=repeatMode==0?"循环关闭":(repeatMode==1?"列表循环":"单曲循环");
-        Toast.makeText(this,label,Toast.LENGTH_SHORT).show();
+        int mode=playbackQueue.cycleRepeatMode();
+        syncPlaybackState();
+        String message=mode==PlaybackQueue.REPEAT_OFF?"循环关闭":
+                (mode==PlaybackQueue.REPEAT_ALL?"列表循环":"单曲循环");
+        Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
         if(expandedSubMode==2&&expandedPage.getVisibility()==View.VISIBLE)showQueueMode();
     }
 
@@ -411,7 +418,7 @@ public class MainActivity extends Activity {
                     }
                     if(from>=0&&from<playbackQueue.size()&&to>=0&&to<playbackQueue.size()&&from!=to){
                         playbackQueue.move(from,to);
-                        index=playbackQueue.getCurrentIndex();
+                        syncPlaybackState();
                         showQueueMode();
                     }
                     return true;
@@ -747,17 +754,15 @@ public class MainActivity extends Activity {
     private void startLibraryQueue(int p){
         if(p<0||p>=tracks.size())return;
         playbackQueue.setQueue(tracks,p);
-        index=playbackQueue.getCurrentIndex();
-        shuffleEnabled=playbackQueue.isShuffleEnabled();
-        repeatMode=playbackQueue.getRepeatMode();
+        syncPlaybackState();
         playTrack(index);
     }
 
     private void playTrack(int p){
         if(playbackQueue.isEmpty()||p<0||p>=playbackQueue.size())return;
-        playbackQueue.select(p);
+        if(!playbackQueue.select(p))return;
         release();
-        index=playbackQueue.getCurrentIndex();
+        syncPlaybackState();
         lyrics.clear();
         currentLyric=-1;
         Track t=playbackQueue.get(p);
