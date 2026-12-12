@@ -453,7 +453,58 @@ public class MainActivity extends Activity {
     private void scan(){if(!selectedTrees.isEmpty()){scanAllSelectedFolders(new ArrayList<Uri>(selectedTrees));return;}status.setText("正在扫描本地音频…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();Cursor c=null;try{Uri u=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.DURATION};c=getContentResolver().query(u,cols,MediaStore.Audio.Media.IS_MUSIC+" != 0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID));out.add(new Track(id,c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)),c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)),ContentUris.withAppendedId(u,id).toString()));}}catch(Exception ignored){}finally{if(c!=null)c.close();}return out;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("曲库已索引  /  "+tracks.size()+" 首曲目");}}.execute();}
     private void chooseLrc(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_LRC);}catch(Exception e){Toast.makeText(this,"当前系统不支持文件选择器",Toast.LENGTH_SHORT).show();}}
     @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_ALL_FILES){if(Build.VERSION.SDK_INT>=30&&Environment.isExternalStorageManager())scan();else status.setText("尚未授予所有文件访问权限");return;}if(r==REQ_FOLDER&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri tree=data.getData();try{getContentResolver().takePersistableUriPermission(tree,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}boolean exists=false;for(Uri old:selectedTrees)if(old.equals(tree))exists=true;if(!exists)selectedTrees.add(tree);saveMusicFolders();scan();return;}if((r==REQ_LRC||r==REQ_BACKGROUND)&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(r==REQ_BACKGROUND){try{Bitmap source=decodeBackgroundUri(u,2400,3600);if(source!=null)showCropEditor(source);else Toast.makeText(this,"图片格式无法读取，请换一张图片",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"图片读取失败，请检查文件是否可访问",Toast.LENGTH_SHORT).show();}return;}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));lyric.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");currentLyric=-1;refreshExpandedLyrics();}catch(Exception e){lyric.setText("歌词读取失败");}}}
-    private void playTrack(int p){if(tracks.isEmpty()||p<0||p>=tracks.size())return;release();index=p;lyrics.clear();currentLyric=-1;Track t=tracks.get(p);now.setText(t.title);if(nowArtist!=null)nowArtist.setText((t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist)+(t.album==null||t.album.trim().isEmpty()?"":"  ·  "+t.album));loadCover(t);Uri sidecar=folderLyrics.get(t.uri);if(sidecar==null)sidecar=folderLyrics.get(baseNameFromUri(t.uri));if(sidecar==null)sidecar=folderLyrics.get(baseName(t.title));if(sidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,sidecar)));}catch(Exception ignored){}lyric.setText(lyrics.isEmpty()?"请导入当前歌曲的 .lrc 歌词":"已自动载入同步歌词 · "+lyrics.size()+" 行");refreshExpandedLyrics();loadAudioInfo(t);try{player=new MediaPlayer();player.setDataSource(this,Uri.parse(t.uri));player.setOnPreparedListener(mp->{prepared=true;mp.start();play.setText("Ⅱ");expandedPlay.setText("Ⅱ");});player.setOnCompletionListener(mp->{if(index+1<tracks.size())playTrack(index+1);else{play.setText("▶");expandedPlay.setText("▶");}});player.setOnErrorListener((mp,w,e)->{now.setText("音频解码或读取失败");release();return true;});player.prepareAsync();}catch(IOException e){now.setText("无法打开音频文件");release();}}
+    private void playTrack(int p){
+        if(tracks.isEmpty()||p<0||p>=tracks.size())return;
+        release();
+        index=p;
+        lyrics.clear();
+        currentLyric=-1;
+        Track t=tracks.get(p);
+        now.setText(t.title==null?"未知曲目":t.title);
+        if(nowArtist!=null)nowArtist.setText((t.artist==null||t.artist.trim().isEmpty()?"未知艺术家":t.artist)+(t.album==null||t.album.trim().isEmpty()?"":"  ·  "+t.album));
+        loadCover(t);
+        Uri sidecar=folderLyrics.get(t.uri);
+        if(sidecar==null)sidecar=folderLyrics.get(baseNameFromUri(t.uri));
+        if(sidecar==null)sidecar=folderLyrics.get(baseName(t.title));
+        if(sidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,sidecar)));}catch(Exception ignored){}
+        lyric.setText(lyrics.isEmpty()?"请导入当前歌曲的 .lrc 歌词":"已自动载入同步歌词 · "+lyrics.size()+" 行");
+        refreshExpandedLyrics();
+        loadAudioInfo(t);
+        try{
+            final MediaPlayer candidate=new MediaPlayer();
+            player=candidate;
+            candidate.setOnPreparedListener(mp->{
+                if(player!=mp)return;
+                try{
+                    mp.start();
+                    prepared=true;
+                    play.setText("Ⅱ");
+                    if(expandedPlay!=null)expandedPlay.setText("Ⅱ");
+                }catch(RuntimeException e){
+                    now.setText("播放启动失败，请尝试其他音频文件");
+                    release();
+                }
+            });
+            candidate.setOnCompletionListener(mp->{
+                if(player!=mp)return;
+                if(index+1<tracks.size())playTrack(index+1);
+                else{play.setText("▶");if(expandedPlay!=null)expandedPlay.setText("▶");}
+            });
+            candidate.setOnErrorListener((mp,w,e)->{
+                if(player==mp){
+                    now.setText("音频解码或读取失败（"+w+"/"+e+"）");
+                    release();
+                }
+                return true;
+            });
+            candidate.setDataSource(this,Uri.parse(t.uri));
+            candidate.prepareAsync();
+        }catch(Exception e){
+            now.setText("无法打开音频文件："+(e.getMessage()==null?"文件不可访问或格式不受支持":e.getMessage()));
+            release();
+            Toast.makeText(this,"播放失败：请确认文件仍可访问，或尝试其他音频格式",Toast.LENGTH_LONG).show();
+        }
+    }
     private void loadAudioInfo(final Track track){
         if(expandedFormat!=null)expandedFormat.setText("读取音频信息…");
         new AsyncTask<Void,Void,String>(){
