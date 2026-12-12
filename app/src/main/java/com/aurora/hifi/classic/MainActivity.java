@@ -1205,7 +1205,7 @@ public class MainActivity extends Activity {
         if(expandedArtist!=null)expandedArtist.setTextColor(softAccent);
         if(expandedLyricHint!=null)expandedLyricHint.setTextColor(ACCENT);
         if(cover!=null)cover.setBackground(shape(PANEL2,dp(11),0,0));
-        if(expandedCover!=null)expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
+        if(expandedCover!=null)expandedCover.setBackgroundColor(Color.TRANSPARENT);
         if(seek!=null&&Build.VERSION.SDK_INT>=21){
             android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(ACCENT);
             seek.setProgressTintList(tint);seek.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFFE8EEF8));
