@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     private int expandedSubMode=0;
     private LinearLayout expandedContent, queueColumn;
     private ScrollView expandedScroll;
-    private TextView expandedFormat, expandedDuration, queueAction, lyricsAction;
+    private TextView expandedFormat, expandedDuration, queueAction, lyricsAction, footerShuffle, footerRepeat;
     private MorphCoverView transitionCover;
     private Bitmap currentArtworkBackdrop;
 
@@ -234,13 +234,19 @@ public class MainActivity extends Activity {
         LinearLayout controls=new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0,dp(7),0,dp(5));
+        footerShuffle=control("⤨",v->toggleShuffle());
+        footerRepeat=control(repeatMode==PlaybackQueue.REPEAT_ONE?"↻¹":"↻",v->cycleRepeat());
+        footerShuffle.setTextColor(shuffleEnabled?ACCENT:TEXT);
+        footerRepeat.setTextColor(repeatMode==PlaybackQueue.REPEAT_OFF?TEXT:ACCENT);
         TextView previous=control("◀◀",v->previousTrack());
         TextView toggle=control("Ⅱ",v->toggle());
         expandedPlay=toggle;
         TextView next=control("▶▶",v->nextTrack());
-        controls.addView(previous,new LinearLayout.LayoutParams(dp(70),dp(48)));
-        controls.addView(toggle,new LinearLayout.LayoutParams(dp(88),dp(48)));
-        controls.addView(next,new LinearLayout.LayoutParams(dp(70),dp(48)));
+        controls.addView(footerShuffle,new LinearLayout.LayoutParams(dp(42),dp(48)));
+        controls.addView(previous,new LinearLayout.LayoutParams(dp(56),dp(48)));
+        controls.addView(toggle,new LinearLayout.LayoutParams(dp(76),dp(48)));
+        controls.addView(next,new LinearLayout.LayoutParams(dp(56),dp(48)));
+        controls.addView(footerRepeat,new LinearLayout.LayoutParams(dp(42),dp(48)));
         footer.addView(controls);
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER);
@@ -357,6 +363,11 @@ public class MainActivity extends Activity {
         index=playbackQueue.getCurrentIndex();
         shuffleEnabled=playbackQueue.isShuffleEnabled();
         repeatMode=playbackQueue.getRepeatMode();
+        if(footerShuffle!=null)footerShuffle.setTextColor(shuffleEnabled?ACCENT:TEXT);
+        if(footerRepeat!=null){
+            footerRepeat.setText(repeatMode==PlaybackQueue.REPEAT_ONE?"↻¹":"↻");
+            footerRepeat.setTextColor(repeatMode==PlaybackQueue.REPEAT_OFF?TEXT:ACCENT);
+        }
     }
 
     private void toggleShuffle(){
