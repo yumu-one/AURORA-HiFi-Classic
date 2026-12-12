@@ -53,9 +53,10 @@ public class MainActivity extends Activity {
         english=getPreferences(0).getBoolean("english",false);
         palette=getPreferences(0).getInt("palette",0);
         blurAmount=getPreferences(0).getInt("background_blur",16);
-        String savedTrees=getPreferences(0).getString("music_trees",null);\n        String legacyTree=getPreferences(0).getString("music_tree",null);
+        String savedTrees=getPreferences(0).getString("music_trees",null);
+        String legacyTree=getPreferences(0).getString("music_tree",null);
         String savedBackground=getPreferences(0).getString("background_uri",null);
-        if(savedTrees!=null)try{for(String value:savedTrees.split("\\n"))if(!value.trim().isEmpty())selectedTrees.add(Uri.parse(value));}catch(Exception ignored){}
+        if(savedTrees!=null)try{for(String value:savedTrees.split("\\n"))if(!value.trim().isEmpty())selectedTrees.add(Uri.parse(value));}catch(Exception ignored){}else if(legacyTree!=null)try{selectedTrees.add(Uri.parse(legacyTree));}catch(Exception ignored){}
         if(savedBackground!=null)try{backgroundUri=Uri.parse(savedBackground);}catch(Exception ignored){}
         applyPalette();
         if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
