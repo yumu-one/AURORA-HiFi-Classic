@@ -176,20 +176,32 @@ public class MainActivity extends Activity {
         setMarquee(now);setMarquee(nowArtist);
         meta.addView(now);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);meta.addView(nowArtist,artistLp);
         mini.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        TextView queueMini=iconControl("queue",19,v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();expandedPage.post(()->showQueueMode());});
-        mini.addView(queueMini,new LinearLayout.LayoutParams(dp(38),dp(44)));
-        play=iconControl("pause",18,v->toggle());play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(contrastColor(ACCENT));
-        mini.addView(play,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        TextView previousMini=iconControl("previous",18,v->previousTrack());
+        TextView playMini=iconControl("play",18,v->toggle());
+        TextView nextMini=iconControl("next",18,v->nextTrack());
+        mini.addView(previousMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
+        play=playMini;play.setBackground(shape(ACCENT,dp(21),0,0));play.setTextColor(contrastColor(ACCENT));
+        mini.addView(play,new LinearLayout.LayoutParams(dp(40),dp(40)));
+        mini.addView(nextMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
         mini.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});meta.setOnClickListener(v->expandPlayer());
         bottom.addView(mini);
         seek=createSeek();seek.setProgressDrawable(new android.graphics.drawable.ClipDrawable(shape(ACCENT,dp(3),0,0),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL));
-        LinearLayout.LayoutParams miniSeek=new LinearLayout.LayoutParams(-1,dp(5));miniSeek.topMargin=dp(3);bottom.addView(seek,miniSeek);
-        time=label("0:00 / 0:00",9,MUTED,true);time.setPadding(dp(5),dp(2),0,0);bottom.addView(time);
-        LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(8),dp(9),dp(8),dp(4));
-        nav.setBackground(shape(palette==-1&&!isSystemDark()?0xDCE8EAED:0xB9232930,dp(28),0x335C6671,1));
-        LinearLayout home=navItem("home",english?"Home":"首页",true);LinearLayout library=navItem("library",english?"Library":"曲库",false);LinearLayout settingsTab=navItem("settings",english?"Settings":"设置",false);
-        nav.addView(home,new LinearLayout.LayoutParams(0,dp(48),1));nav.addView(library,new LinearLayout.LayoutParams(0,dp(48),1));nav.addView(settingsTab,new LinearLayout.LayoutParams(0,dp(48),1));
-        home.setOnClickListener(v->{list.setSelection(0);});library.setOnClickListener(v->{list.setSelection(0);});settingsTab.setOnClickListener(v->showSettings());
+        seek.setVisibility(View.GONE);
+        time=label("0:00 / 0:00",9,MUTED,true);time.setVisibility(View.GONE);
+        LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(7),dp(7),dp(7),dp(7));
+        nav.setBackground(shape(palette==-1&&!isSystemDark()?0xDCE8EAED:0xB9232930,dp(30),0x335C6671,1));
+        LinearLayout home=navItem("home",english?"Home":"首页",true);
+        LinearLayout library=navItem("library",english?"Library":"音乐库",false);
+        LinearLayout settingsTab=navItem("settings",english?"Settings":"设置",false);
+        LinearLayout playlist=navItem("queue",english?"Playlists":"歌单",false);
+        LinearLayout searchTab=navItem("search",english?"Search":"搜索",false);
+        LinearLayout[] tabs={home,library,settingsTab,playlist,searchTab};
+        for(LinearLayout tab:tabs)nav.addView(tab,new LinearLayout.LayoutParams(0,dp(64),1));
+        home.setOnClickListener(v->{list.setSelection(0);});
+        library.setOnClickListener(v->{list.setSelection(0);});
+        settingsTab.setOnClickListener(v->showSettings());
+        playlist.setOnClickListener(v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();handler.postDelayed(()->showQueueMode(),480);});
+        searchTab.setOnClickListener(v->{search.requestFocus();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
         LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);navLp.topMargin=dp(8);bottom.addView(nav,navLp);
         page.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
@@ -198,9 +210,14 @@ public class MainActivity extends Activity {
 
     private LinearLayout navItem(String glyph,String text,boolean active){
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setGravity(Gravity.CENTER);
-        TextView icon=new AppleStyleIcon(glyph,18,active?ACCENT:MUTED);
+        wrap.setPadding(dp(2),dp(5),dp(2),dp(4));
+        if(active)wrap.setBackground(shape(palette==-1&&!isSystemDark()?0x66FFFFFF:0x665E6873,dp(24),0x224A5662,1));
+        TextView icon=new AppleStyleIcon(glyph,19,active?ACCENT:MUTED);
         TextView caption=label(text,9,active?TEXT:MUTED,active);caption.setGravity(Gravity.CENTER);
-        wrap.addView(icon);wrap.addView(caption);return wrap;
+        LinearLayout.LayoutParams iconLp=new LinearLayout.LayoutParams(-1,dp(30));
+        wrap.addView(icon,iconLp);
+        LinearLayout.LayoutParams textLp=new LinearLayout.LayoutParams(-1,dp(18));
+        wrap.addView(caption,textLp);return wrap;
     }
 
     private android.graphics.drawable.Drawable glassPanel(){
