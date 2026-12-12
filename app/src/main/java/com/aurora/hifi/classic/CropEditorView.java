@@ -26,7 +26,7 @@ public class CropEditorView extends View {
     }
     protected void onDraw(Canvas canvas){
         super.onDraw(canvas);if(bitmap==null)return;
-        float w=getWidth(),h=getHeight(),cw=w- dp(28),ch=Math.min(h-dp(32),cw*16f/9f);
+        float w=getWidth(),h=getHeight(),ch=h-dp(32),cw=Math.min(w-dp(28),ch*9f/16f);
         if(ch<=0)return;float left=(w-cw)/2f,top=(h-ch)/2f;crop.set(left,top,left+cw,top+ch);
         baseScale=Math.max(cw/bitmap.getWidth(),ch/bitmap.getHeight());
         float scale=baseScale*zoom,bw=bitmap.getWidth()*scale,bh=bitmap.getHeight()*scale;
