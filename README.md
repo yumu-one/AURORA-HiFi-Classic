@@ -1,9 +1,9 @@
 # AURORA Hi-Fi — Classic
 
-Local Hi-Fi music player for Android 4.4+ (API 19+).
+Local Hi-Fi music player for Android 7.0+ (API 24+).
 
 ## Current Classic build
-Version 0.12.0 — cover-led player redesign and animated expansion.
+Version 0.13.0 — Android 7.0+ compatibility baseline and Halcyon-inspired Java UI refinement.
 - Tap or long-press the compact cover to expand it into the full-screen player with a cover-led reveal animation.
 - Full synchronized LRC lyrics with active-line emphasis and automatic scrolling.
 - Select a local image as the player background; the image URI and blur setting persist across launches.
@@ -12,7 +12,7 @@ Version 0.12.0 — cover-led player redesign and animated expansion.
 - UI direction: restrained reference-audio instrument styling; fewer decorative cards and gradients.
 
 ## Compatibility and audio limitations
-Minimum SDK 19; compile SDK 33; target SDK 30; Java 8; Android Gradle Plugin 7.4.2; Gradle 7.5.1; JDK 11.
+Minimum SDK 24; compile SDK 33; target SDK 30; Java 8; Android Gradle Plugin 7.4.2; Gradle 7.5.1; JDK 11.
 Playback still uses Android MediaPlayer. This build does not yet implement a foreground playback service, notification/media-session controls, DSP processing, USB-exclusive output or verified bit-perfect playback. USB DAC capabilities and device-specific behavior require physical testing. Build success is not equivalent to device validation.
 
 ## Build
@@ -42,3 +42,9 @@ GitHub Actions builds a debug APK on pushes to main/master and manual workflow d
 - Lyrics mode moves the cover to the upper-left beside track metadata; the active line is enlarged and emphasized while surrounding lines progressively soften.
 - The mini-player cover can be tapped or long-pressed. Expansion animates an image overlay from the thumbnail into the large cover area.
 - Audio format details are read from the Android MediaExtractor when the selected file exposes them. Bit depth is shown as unavailable when the platform does not report it; it is not guessed.
+
+
+## Version 0.13.0
+- Raises the minimum supported Android version from Android 4.4 (API 19) to Android 7.0 Nougat (API 24).
+- Keeps the Classic application implemented in Java and platform Views; no Compose migration is introduced.
+- This allows the UI implementation to rely on newer platform behavior while preserving a lightweight legacy-compatible architecture.
