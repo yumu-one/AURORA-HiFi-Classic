@@ -835,7 +835,7 @@ public class MainActivity extends Activity {
         if(expandedPage==null||expandedPage.getVisibility()!=View.VISIBLE||playerTransition)return;
         playerTransition=true;
         if(currentTrackHiRes)animateHiResBadge(false);
-        expandedPage.animate().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(260)
+        expandedPage.animate().alpha(0f).scaleX(0.97f).scaleY(0.97f).setDuration(460)
             .setInterpolator(new android.view.animation.AccelerateInterpolator())
             .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);setImmersivePlayerWindow(false);playerTransition=false;}).start();
     }
