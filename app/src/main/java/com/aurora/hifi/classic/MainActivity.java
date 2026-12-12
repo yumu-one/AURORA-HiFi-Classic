@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     private ScrollView lyricScroll, playerScroll;
     private FrameLayout lyricLayer;
     private LinearLayout expandedFooter, expandedSongInfo;
+    private LinearLayout miniPlayerBar, miniSongMeta;
+    private int miniBarOffsetDp=0, miniInfoOffsetDp=0, miniInfoTextSize=13, miniInfoGapDp=3;
     private boolean lyricImmersive=false;
     private Runnable lyricImmersiveTask;
     private Uri backgroundUri;
@@ -170,6 +172,10 @@ public class MainActivity extends Activity {
         blurAmount=getPreferences(0).getInt("background_blur",16);
         lyricFontSize=getPreferences(0).getInt("lyric_font_size",15);
         currentLyricFontSize=getPreferences(0).getInt("current_lyric_font_size",21);
+        miniBarOffsetDp=getPreferences(0).getInt("mini_bar_offset",0);
+        miniInfoOffsetDp=getPreferences(0).getInt("mini_info_offset",0);
+        miniInfoTextSize=getPreferences(0).getInt("mini_info_size",13);
+        miniInfoGapDp=getPreferences(0).getInt("mini_info_gap",3);
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
         String savedBackground=getPreferences(0).getString("background_uri",null);
@@ -222,7 +228,7 @@ public class MainActivity extends Activity {
         list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);list.setBackgroundColor(Color.TRANSPARENT);
         page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(1);bottom.setPadding(dp(2),dp(7),dp(2),dp(2));
-        LinearLayout mini=new LinearLayout(this);mini.setGravity(Gravity.CENTER_VERTICAL);mini.setPadding(dp(9),dp(8),dp(8),dp(8));mini.setBackground(glassPanel());
+        miniPlayerBar=new LinearLayout(this);LinearLayout mini=miniPlayerBar;mini.setGravity(Gravity.CENTER_VERTICAL);mini.setPadding(dp(9),dp(8),dp(8),dp(8));mini.setBackground(glassPanel());
         if(Build.VERSION.SDK_INT>=21)mini.setElevation(dp(8));
         FrameLayout miniCoverFrame=new FrameLayout(this);
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(11),0,0));
@@ -231,10 +237,10 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams miniBadgeLp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT);
         miniBadgeLp.setMargins(0,0,dp(2),dp(2));miniCoverFrame.addView(miniHiResBadge,miniBadgeLp);
         mini.addView(miniCoverFrame,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setGravity(Gravity.CENTER_VERTICAL);meta.setPadding(dp(11),0,dp(8),0);
+        miniSongMeta=new LinearLayout(this);LinearLayout meta=miniSongMeta;meta.setOrientation(1);meta.setGravity(Gravity.CENTER_VERTICAL);meta.setPadding(dp(11),0,dp(8),0);
         now=label("选择一首歌曲",13,TEXT,true);nowArtist=label("本地音乐",10,MUTED,false);
         setMarquee(now);setMarquee(nowArtist);
-        meta.addView(now);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);meta.addView(nowArtist,artistLp);
+        meta.addView(now);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(miniInfoGapDp);meta.addView(nowArtist,artistLp);
         mini.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         TextView previousMini=iconControl("previous",18,v->previousTrack());
         TextView playMini=iconControl("play",18,v->toggle());
@@ -243,6 +249,7 @@ public class MainActivity extends Activity {
         play=playMini;play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(0xFFF4F6FA);
         mini.addView(play,new LinearLayout.LayoutParams(dp(40),dp(40)));
         mini.addView(nextMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
+        applyMiniLayoutSettings();
         mini.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});meta.setOnClickListener(v->expandPlayer());
         bottom.addView(mini);
         seek=createSeek();seek.setProgressDrawable(new android.graphics.drawable.ClipDrawable(shape(ACCENT,dp(3),0,0),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL));
@@ -1005,6 +1012,7 @@ public class MainActivity extends Activity {
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
         addSettingRow(panel,english?"Background blur":"背景模糊",blurAmount+" / 28",()->showBlurSettings());
+        addSettingRow(panel,"底栏与歌曲信息布局","位置、字号、上下间距可调",()->showMiniLayoutSettings());
         addSettingRow(panel,english?"Music folders":"音乐文件夹",selectedTrees.size()+" 个已添加",()->showFolderSettings());
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setView(panel).setNegativeButton(english?"Close":"关闭",null).create();
         dialog.setOnShowListener(d->{
@@ -1037,6 +1045,60 @@ public class MainActivity extends Activity {
     private void showLanguageSettings(){final String[] a={"简体中文","English"};new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
     private void showPaletteSettings(){final String[] names={"跟随系统","曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"};new android.app.AlertDialog.Builder(this).setTitle("颜色主题").setSingleChoiceItems(names,palette+1,(d,w)->{palette=w-1;getPreferences(0).edit().putInt("palette",palette).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
+    private void applyMiniLayoutSettings(){
+        if(miniPlayerBar!=null)miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));
+        if(miniSongMeta!=null)miniSongMeta.setTranslationY(dp(miniInfoOffsetDp));
+        if(now!=null)now.setTextSize(miniInfoTextSize);
+        if(nowArtist!=null)nowArtist.setTextSize(Math.max(9,miniInfoTextSize-3));
+        if(nowArtist!=null&&nowArtist.getLayoutParams() instanceof LinearLayout.LayoutParams){
+            LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)nowArtist.getLayoutParams();
+            lp.topMargin=dp(miniInfoGapDp);nowArtist.setLayoutParams(lp);
+        }
+    }
+    private void showMiniLayoutSettings(){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(8),dp(22),dp(8));
+        TextView barLabel=label("",12,TEXT,true),infoLabel=label("",12,TEXT,true),sizeLabel=label("",12,TEXT,true),gapLabel=label("",12,TEXT,true);
+        SeekBar bar=new SeekBar(this),info=new SeekBar(this),size=new SeekBar(this),gap=new SeekBar(this);
+        bar.setMax(24);bar.setProgress(miniBarOffsetDp+12);
+        info.setMax(24);info.setProgress(miniInfoOffsetDp+12);
+        size.setMax(6);size.setProgress(miniInfoTextSize-10);
+        gap.setMax(10);gap.setProgress(miniInfoGapDp);
+        Runnable refresh=()->{
+            barLabel.setText("底栏上下位置："+(bar.getProgress()-12)+" dp");
+            infoLabel.setText("歌曲信息上下位置："+(info.getProgress()-12)+" dp");
+            sizeLabel.setText("歌曲信息字号："+(10+size.getProgress())+" sp");
+            gapLabel.setText("歌名与歌手间距："+gap.getProgress()+" dp");
+        };
+        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+            public void onProgressChanged(SeekBar s,int p,boolean fromUser){refresh.run();}
+        };
+        bar.setOnSeekBarChangeListener(listener);info.setOnSeekBarChangeListener(listener);
+        size.setOnSeekBarChangeListener(listener);gap.setOnSeekBarChangeListener(listener);
+        box.addView(barLabel);box.addView(bar);box.addView(infoLabel);box.addView(info);
+        box.addView(sizeLabel);box.addView(size);box.addView(gapLabel);box.addView(gap);refresh.run();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("底栏与歌曲信息布局").setView(box)
+            .setPositiveButton("应用",null).setNegativeButton("取消",null).setNeutralButton("恢复默认",null).create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                miniBarOffsetDp=bar.getProgress()-12;miniInfoOffsetDp=info.getProgress()-12;
+                miniInfoTextSize=10+size.getProgress();miniInfoGapDp=gap.getProgress();
+                getPreferences(0).edit().putInt("mini_bar_offset",miniBarOffsetDp)
+                    .putInt("mini_info_offset",miniInfoOffsetDp).putInt("mini_info_size",miniInfoTextSize)
+                    .putInt("mini_info_gap",miniInfoGapDp).apply();
+                applyMiniLayoutSettings();dialog.dismiss();
+            });
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                bar.setProgress(12);info.setProgress(12);size.setProgress(3);gap.setProgress(3);refresh.run();
+                miniBarOffsetDp=0;miniInfoOffsetDp=0;miniInfoTextSize=13;miniInfoGapDp=3;
+                getPreferences(0).edit().putInt("mini_bar_offset",0).putInt("mini_info_offset",0)
+                    .putInt("mini_info_size",13).putInt("mini_info_gap",3).apply();
+                applyMiniLayoutSettings();
+            });
+        });
+        dialog.show();
+    }
     private void showBlurSettings(){final SeekBar b=new SeekBar(this);b.setMax(28);b.setProgress(blurAmount);LinearLayout box=new LinearLayout(this);box.setPadding(dp(22),dp(12),dp(22),dp(4));box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("背景模糊强度").setView(box).setPositiveButton("应用",(d,w)->{blurAmount=b.getProgress();getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();if(expandedPage.getVisibility()==View.VISIBLE)expandedBackground.setImageDrawable(backgroundImage.getDrawable());}).setNegativeButton("取消",null).setNeutralButton("恢复默认", (d,w)->{blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).show();}
     private InputStream openBackgroundStream(Uri uri)throws IOException{
         if("file".equalsIgnoreCase(uri.getScheme()))return new java.io.FileInputStream(new java.io.File(uri.getPath()));
