@@ -81,15 +81,15 @@ public class MainActivity extends Activity {
         backgroundImage=new ImageView(this);backgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(backgroundImage,new FrameLayout.LayoutParams(-1,-1));
         View scrim=new View(this);scrim.setBackgroundColor(palette==-1&&!isSystemDark()?0x18FFFFFF:0xB8000000);root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(20),dp(18),dp(20),dp(8));page.setBackgroundColor(Color.TRANSPARENT);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(14),dp(18),dp(8));page.setBackgroundColor(Color.TRANSPARENT);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);
-        TextView logo=label("AURORA",22,TEXT,true);if(Build.VERSION.SDK_INT>=21)logo.setLetterSpacing(0.18f);
-        TextView edition=label("REFERENCE AUDIO  /  CLASSIC",9,MUTED,true);brand.addView(logo);brand.addView(edition);
+        TextView logo=label("AURORA",20,TEXT,true);if(Build.VERSION.SDK_INT>=21)logo.setLetterSpacing(0.18f);
+        TextView edition=label("MUSIC  ·  LIBRARY",9,MUTED,true);brand.addView(logo);brand.addView(edition);
         TextView settings=label("⋯",26,ACCENT,true);settings.setGravity(Gravity.CENTER);settings.setPadding(dp(12),0,dp(5),0);settings.setOnClickListener(v->showSettings());
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));header.addView(settings);page.addView(header);
-        LinearLayout folderRow=new LinearLayout(this);folderRow.setGravity(Gravity.CENTER_VERTICAL);folderRow.setPadding(0,dp(12),0,0);
-        TextView chooseFolder=label(english?"＋ ADD FOLDER  ·  "+selectedTrees.size():"＋ 添加文件夹  ·  "+selectedTrees.size(),11,ACCENT,true);chooseFolder.setPadding(dp(12),dp(9),dp(12),dp(9));chooseFolder.setBackground(shape(PANEL,dp(4),0xFF303841,1));chooseFolder.setOnClickListener(v->chooseMusicFolder());chooseFolder.setOnLongClickListener(v->{showFolderSettings();return true;});
+        LinearLayout folderRow=new LinearLayout(this);folderRow.setGravity(Gravity.CENTER_VERTICAL);folderRow.setPadding(0,dp(16),0,0);
+        TextView chooseFolder=label(english?"＋ ADD FOLDER  ·  "+selectedTrees.size():"＋ 添加文件夹  ·  "+selectedTrees.size(),11,ACCENT,true);chooseFolder.setPadding(dp(12),dp(9),dp(12),dp(9));chooseFolder.setBackground(shape(PANEL,dp(22),0xFF303841,1));chooseFolder.setOnClickListener(v->chooseMusicFolder());chooseFolder.setOnLongClickListener(v->{showFolderSettings();return true;});
         TextView allFiles=label(english?"FILE ACCESS":"文件权限",10,MUTED,true);allFiles.setGravity(Gravity.CENTER);allFiles.setPadding(dp(12),dp(9),dp(12),dp(9));allFiles.setOnClickListener(v->requestAllFilesAccess());
         folderRow.addView(chooseFolder,new LinearLayout.LayoutParams(0,-2,1));folderRow.addView(allFiles);page.addView(folderRow);
         View gap=new View(this);page.addView(gap,new LinearLayout.LayoutParams(1,dp(20)));
@@ -100,12 +100,12 @@ public class MainActivity extends Activity {
         titleRow.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView refresh=label("↻",23,ACCENT,false);refresh.setGravity(Gravity.CENTER);refresh.setPadding(dp(13),dp(6),dp(13),dp(6));refresh.setOnClickListener(v->scan());titleRow.addView(refresh);page.addView(titleRow);
         View g2=new View(this);page.addView(g2,new LinearLayout.LayoutParams(1,dp(15)));
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setHint(english?"Search music":"搜索曲名、艺术家或专辑");search.setTextSize(14);search.setPadding(dp(13),0,dp(13),0);search.setBackground(shape(palette==-1&&!isSystemDark()?0xFFFFFFFF:0xA815191E,dp(3),palette==-1&&!isSystemDark()?0xFFD5DADF:0x55303941,1));page.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setHint(english?"Search music":"搜索曲名、艺术家或专辑");search.setTextSize(14);search.setPadding(dp(13),0,dp(13),0);search.setBackground(shape(palette==-1&&!isSystemDark()?0xFFFFFFFF:0xA815191E,dp(14),palette==-1&&!isSystemDark()?0xFFD5DADF:0x55303941,1));page.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter(s.toString());}public void afterTextChanged(android.text.Editable e){}});
         View g3=new View(this);page.addView(g3,new LinearLayout.LayoutParams(1,dp(12)));
-        page.addView(label(english?"TRACKS   /   TITLE — ARTIST":"曲目   /   标题 — 艺术家",9,MUTED,true));
+        page.addView(label(english?"YOUR MUSIC":"全部曲目",10,MUTED,true));
         list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(0x55252B32));list.setDividerHeight(dp(1));list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);list.setBackgroundColor(Color.TRANSPARENT);page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(15),dp(12),dp(15),dp(10));dock.setBackground(glassPanel());if(Build.VERSION.SDK_INT>=21){dock.setElevation(dp(12));}
+        LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(15),dp(10),dp(15),dp(9));dock.setBackground(glassPanel());if(Build.VERSION.SDK_INT>=21){dock.setElevation(dp(12));}
         LinearLayout trackRow=new LinearLayout(this);trackRow.setGravity(Gravity.CENTER_VERTICAL);
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackgroundColor(PANEL2);trackRow.addView(cover,new LinearLayout.LayoutParams(dp(52),dp(52)));
         LinearLayout trackMeta=new LinearLayout(this);trackMeta.setOrientation(1);trackMeta.setPadding(dp(12),0,0,0);
@@ -131,8 +131,8 @@ public class MainActivity extends Activity {
         // Neutral smoked glass: avoid near-white in light mode and near-black in dark mode.
         GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             light
-                ?new int[]{0xC9D2D8DE,0xBFC0C9D1,0xC9D2D8DE}
-                :new int[]{0xC04A535D,0xB83B444E,0xC04A535D});
+                ?new int[]{0xC9C7CDD3,0xBFC0C6CD,0xC9C7CDD3}
+                :new int[]{0xC04B535C,0xB83E4650,0xC04B535C});
         glass.setCornerRadius(dp(21));
         glass.setStroke(dp(1),light?0x66717C87:0x667F8A96);
         return glass;
@@ -329,7 +329,7 @@ public class MainActivity extends Activity {
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(12),dp(11),dp(12),dp(11));
         TextView name=label(title,14,TEXT,true),value=label(detail,11,MUTED,false);value.setPadding(0,dp(4),0,0);row.addView(name);row.addView(value);
-        row.setBackground(shape(palette==-1&&!isSystemDark()?0xFFFFFFFF:0xFF171D23,dp(3),palette==-1&&!isSystemDark()?0xFFD5DADF:0xFF28313A,1));
+        row.setBackground(shape(palette==-1&&!isSystemDark()?0xFFFFFFFF:0xFF171D23,dp(12),palette==-1&&!isSystemDark()?0xFFD5DADF:0xFF28313A,1));
         row.setOnClickListener(v->{v.animate().alpha(0.72f).setDuration(65).withEndAction(()->{v.animate().alpha(1f).setDuration(100).start();action.run();}).start();});
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);panel.addView(row,lp);
     }
