@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private int TEXT=0xFFF0F2F4, MUTED=0xFF929BA5, ACCENT=0xFFD4DCE4;
     private boolean english=false, seeking=false, prepared=false;
     private int palette=0, index=-1, currentLyric=-1, blurAmount=16;
+    private int lyricFontSize=15, currentLyricFontSize=21;
     private final List<Track> tracks=new ArrayList<Track>();
     private final PlaybackQueue playbackQueue=new PlaybackQueue();
     private final List<LrcLine> lyrics=new ArrayList<LrcLine>();
@@ -104,6 +105,8 @@ public class MainActivity extends Activity {
         english=getPreferences(0).getBoolean("english",false);
         palette=getPreferences(0).getInt("palette",-1);
         blurAmount=getPreferences(0).getInt("background_blur",16);
+        lyricFontSize=getPreferences(0).getInt("lyric_font_size",15);
+        currentLyricFontSize=getPreferences(0).getInt("current_lyric_font_size",21);
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
         String savedBackground=getPreferences(0).getString("background_uri",null);
@@ -401,6 +404,9 @@ public class MainActivity extends Activity {
         top.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         top.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
         top.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
+        TextView lyricSize=label("Aa",14,ACCENT,true);lyricSize.setGravity(Gravity.CENTER);
+        lyricSize.setOnClickListener(v->showLyricSizeSettings());
+        top.addView(lyricSize,new LinearLayout.LayoutParams(dp(38),dp(44)));
         TextView back=label("‹",27,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
         expandedLyricHint=label("LYRICS",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);expandedContent.addView(expandedLyricHint);
         expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
@@ -619,7 +625,7 @@ public class MainActivity extends Activity {
             float scale=selected?1.08f:Math.max(0.92f,1f-distance*0.025f);
             v.animate().scaleX(scale).scaleY(scale).alpha(selected?1f:Math.max(0.22f,0.72f-distance*0.12f))
                 .setDuration(230).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            v.setTextSize(selected?19:Math.max(11,14-distance));
+            v.setTextSize(selected?currentLyricFontSize:lyricFontSize);
             v.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);
             v.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
             v.getPaint().setMaskFilter(selected?null:new BlurMaskFilter(dp(Math.min(2.4f,0.55f+distance*0.45f)),BlurMaskFilter.Blur.NORMAL));
@@ -631,7 +637,93 @@ public class MainActivity extends Activity {
         }
     }
 
-        private boolean isSystemDark(){
+        private void showLyricSizeSettings(){
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(1);
+        panel.setPadding(dp(22),dp(14),dp(22),dp(8));
+
+        TextView allLabel=label("其他歌词 · "+lyricFontSize+" sp",13,TEXT,true);
+        SeekBar allSize=new SeekBar(this);
+        allSize.setMax(22);
+        allSize.setProgress(Math.max(0,Math.min(22,lyricFontSize-10)));
+        TextView allPreview=label("其他歌词示例  /  All lyrics",lyricFontSize,TEXT,false);
+        allPreview.setPadding(0,dp(4),0,dp(12));
+        allSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){
+                int value=10+p;
+                allLabel.setText("其他歌词 · "+value+" sp");
+                allPreview.setTextSize(value);
+            }
+        });
+
+        TextView currentLabel=label("当前播放歌词 · "+currentLyricFontSize+" sp",13,TEXT,true);
+        SeekBar currentSize=new SeekBar(this);
+        currentSize.setMax(26);
+        currentSize.setProgress(Math.max(0,Math.min(26,currentLyricFontSize-14)));
+        TextView currentPreview=label("当前播放歌词示例  /  Current line",currentLyricFontSize,ACCENT,true);
+        currentPreview.setPadding(0,dp(4),0,dp(8));
+        currentSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){
+                int value=14+p;
+                currentLabel.setText("当前播放歌词 · "+value+" sp");
+                currentPreview.setTextSize(value);
+            }
+        });
+
+        panel.addView(allLabel);
+        panel.addView(allSize);
+        panel.addView(allPreview);
+        panel.addView(currentLabel);
+        panel.addView(currentSize);
+        panel.addView(currentPreview);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("歌词字号")
+            .setView(panel)
+            .setPositiveButton("应用",null)
+            .setNegativeButton("取消",null)
+            .setNeutralButton("恢复默认",null)
+            .create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                lyricFontSize=10+allSize.getProgress();
+                currentLyricFontSize=14+currentSize.getProgress();
+                getPreferences(0).edit()
+                    .putInt("lyric_font_size",lyricFontSize)
+                    .putInt("current_lyric_font_size",currentLyricFontSize)
+                    .apply();
+                refreshLyricFontSizes();
+                dialog.dismiss();
+            });
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                lyricFontSize=15;
+                currentLyricFontSize=21;
+                allSize.setProgress(5);
+                currentSize.setProgress(7);
+                allLabel.setText("其他歌词 · 15 sp");
+                currentLabel.setText("当前播放歌词 · 21 sp");
+                allPreview.setTextSize(15);
+                currentPreview.setTextSize(21);
+                getPreferences(0).edit()
+                    .putInt("lyric_font_size",15)
+                    .putInt("current_lyric_font_size",21)
+                    .apply();
+                refreshLyricFontSizes();
+            });
+        });
+        dialog.show();
+    }
+
+    private void refreshLyricFontSizes(){
+        int active=currentLyric;
+        currentLyric=-1;
+        updateLyricHighlight(active,false);
+    }
+
+    private boolean isSystemDark(){
         return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             != android.content.res.Configuration.UI_MODE_NIGHT_NO;
     }
