@@ -494,17 +494,7 @@ public class MainActivity extends Activity {
         expandedHiResBadge=createHiResBadge(true);
         FrameLayout.LayoutParams hiResLp=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.BOTTOM);
         hiResLp.setMargins(0,0,dp(20),dp(26));artworkFrame.addView(expandedHiResBadge,hiResLp);
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(12),dp(34),dp(12),dp(8));
-        TextView collapse=label("⌄",27,0xFFFFFFFF,false);collapse.setGravity(Gravity.CENTER);
-        collapse.setBackground(shape(0x33202020,dp(22),0,0));collapse.setOnClickListener(v->collapsePlayer());
-        TextView heading=label("NOW PLAYING",10,0xFFFFFFFF,true);heading.setGravity(Gravity.CENTER);
-        TextView more=label("•••",18,0xFFFFFFFF,true);more.setGravity(Gravity.CENTER);
-        more.setBackground(shape(0x33202020,dp(22),0,0));more.setOnClickListener(v->showSettings());
-        top.addView(collapse,new LinearLayout.LayoutParams(dp(44),dp(42)));
-        top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        top.addView(more,new LinearLayout.LayoutParams(dp(44),dp(42)));
-        artworkFrame.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        // Keep the upper artwork area clean: no Now Playing label, collapse chevron, or overflow button.
         int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.61f));
         expandedArtworkBaseHeight=artworkHeight;
         expandedArtworkMaxHeight=getResources().getDisplayMetrics().heightPixels;
