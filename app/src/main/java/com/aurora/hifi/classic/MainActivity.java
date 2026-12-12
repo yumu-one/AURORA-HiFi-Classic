@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
         time=label("0:00 / 0:00",9,MUTED,true);time.setPadding(dp(5),dp(2),0,0);bottom.addView(time);
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(8),dp(9),dp(8),dp(4));
         nav.setBackground(shape(palette==-1&&!isSystemDark()?0xDCE8EAED:0xB9232930,dp(28),0x335C6671,1));
-        TextView home=navItem("⌂",english?"Home":"首页",true);TextView library=navItem("♫",english?"Library":"曲库",false);TextView settingsTab=navItem("⚙",english?"Settings":"设置",false);
+        LinearLayout home=navItem("⌂",english?"Home":"首页",true);LinearLayout library=navItem("♫",english?"Library":"曲库",false);LinearLayout settingsTab=navItem("⚙",english?"Settings":"设置",false);
         nav.addView(home,new LinearLayout.LayoutParams(0,dp(48),1));nav.addView(library,new LinearLayout.LayoutParams(0,dp(48),1));nav.addView(settingsTab,new LinearLayout.LayoutParams(0,dp(48),1));
         home.setOnClickListener(v->{list.setSelection(0);});library.setOnClickListener(v->{list.setSelection(0);});settingsTab.setOnClickListener(v->showSettings());
         LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);navLp.topMargin=dp(8);bottom.addView(nav,navLp);
@@ -142,11 +142,11 @@ public class MainActivity extends Activity {
         buildExpandedPlayer();setContentView(root);applyBackground();
     }
 
-    private TextView navItem(String glyph,String text,boolean active){
+    private LinearLayout navItem(String glyph,String text,boolean active){
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setGravity(Gravity.CENTER);
         TextView icon=label(glyph,18,active?ACCENT:MUTED,true);icon.setGravity(Gravity.CENTER);
         TextView caption=label(text,9,active?TEXT:MUTED,active);caption.setGravity(Gravity.CENTER);
-        wrap.addView(icon);wrap.addView(caption);return (TextView)wrap.getChildAt(0);
+        wrap.addView(icon);wrap.addView(caption);return wrap;
     }
 
     private android.graphics.drawable.Drawable glassPanel(){
