@@ -1,4 +1,4 @@
-name: Android APK Build
+name: AURORA Hi-Fi Classic CI
 
 on:
   workflow_dispatch:
@@ -20,11 +20,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '7.5.1'
-      - name: Build debug APK
+      - name: Build Classic debug APK
         run: gradle --no-daemon clean assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: AURORA-HiFi-Classic-0.3.0-debug
+          name: AURORA-HiFi-Classic-0.4.0-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
