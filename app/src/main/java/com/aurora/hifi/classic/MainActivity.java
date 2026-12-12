@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private ScrollView expandedScroll;
     private TextView expandedFormat, expandedDuration, queueAction, lyricsAction, footerShuffle, footerRepeat;
     private TextView miniHiResBadge, expandedHiResBadge;
+    private boolean currentTrackHiRes=false;
     private static final class AudioInfo { final String display; final boolean hiRes; AudioInfo(String d,boolean h){display=d;hiRes=h;} }
     private MorphCoverView transitionCover;
     private Bitmap currentArtworkBackdrop;
@@ -928,10 +929,11 @@ public class MainActivity extends Activity {
         badge.setGravity(Gravity.CENTER);
         badge.setPadding(dp(large?9:4),dp(large?5:2),dp(large?9:4),dp(large?5:2));
         badge.setBackground(shape(0xE6171A1F,dp(large?10:5),0xFFFFD36A,1));
-        badge.setVisibility(View.GONE);
+        badge.setVisibility(currentTrackHiRes?View.VISIBLE:View.GONE);
         return badge;
     }
     private void setHiResBadge(boolean visible){
+        currentTrackHiRes=visible;
         int state=visible?View.VISIBLE:View.GONE;
         if(miniHiResBadge!=null)miniHiResBadge.setVisibility(state);
         if(expandedHiResBadge!=null)expandedHiResBadge.setVisibility(state);
