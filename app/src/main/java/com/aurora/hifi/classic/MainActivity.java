@@ -187,6 +187,9 @@ public class MainActivity extends Activity {
         TextView elapsed=expandedTime==null?label("0:00",10,TEXT,true):expandedTime;
         TextView format=expandedFormat==null?label("",9,MUTED,true):expandedFormat;
         TextView total=expandedDuration==null?label("0:00",10,MUTED,true):expandedDuration;
+        if(elapsed.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)elapsed.getParent()).removeView(elapsed);
+        if(format.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)format.getParent()).removeView(format);
+        if(total.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)total.getParent()).removeView(total);
         details.addView(elapsed,new LinearLayout.LayoutParams(0,-2,1));
         format.setGravity(Gravity.CENTER);
         details.addView(format,new LinearLayout.LayoutParams(0,-2,3));
@@ -290,7 +293,7 @@ public class MainActivity extends Activity {
         top.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         TextView back=label("‹",27,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
         expandedLyricHint=label("LYRICS",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);expandedContent.addView(expandedLyricHint);
-        expandedScroll=new ScrollView(this);expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
+        expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         LinearLayout holder=new LinearLayout(this);holder.setGravity(Gravity.CENTER_VERTICAL);holder.setOrientation(1);holder.setPadding(dp(20),dp(16),dp(20),dp(20));
         expandedLyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
         if(expandedLyricColumn.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)expandedLyricColumn.getParent()).removeView(expandedLyricColumn);
