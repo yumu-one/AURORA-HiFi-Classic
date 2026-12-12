@@ -65,6 +65,37 @@ public class MainActivity extends Activity {
     private TextView miniHiResBadge, expandedHiResBadge;
     private boolean currentTrackHiRes=false;
     private static final class AudioInfo { final String display; final boolean hiRes; AudioInfo(String d,boolean h){display=d;hiRes=h;} }
+    // Locally drawn Apple Music-inspired outline controls.
+    private final class AppleStyleIcon extends TextView {
+        private String glyph;
+        private final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        AppleStyleIcon(String name,int size,int color){super(MainActivity.this);glyph=name;setText("");setTextSize(size);setTextColor(color);setGravity(Gravity.CENTER);setIncludeFontPadding(false);ink.setStrokeWidth(dp(1.9f));ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);}
+        void setGlyph(String name){glyph=name;invalidate();}
+        @Override protected void onDraw(android.graphics.Canvas c){
+            float side=Math.min(getWidth(),getHeight())*.58f;if(side<=0)return;c.save();c.translate((getWidth()-side)/2,(getHeight()-side)/2);c.scale(side/24f,side/24f);
+            ink.setColor(getCurrentTextColor());ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.9f);android.graphics.Path p=new android.graphics.Path();
+            switch(glyph){
+                case "play":ink.setStyle(android.graphics.Paint.Style.FILL);p.moveTo(7,4);p.lineTo(20,12);p.lineTo(7,20);p.close();c.drawPath(p,ink);break;
+                case "pause":ink.setStyle(android.graphics.Paint.Style.FILL);c.drawRoundRect(5,4,9,20,1,1,ink);c.drawRoundRect(15,4,19,20,1,1,ink);break;
+                case "previous":c.drawLine(5,4,5,20,ink);p.moveTo(19,4);p.lineTo(9,12);p.lineTo(19,20);c.drawPath(p,ink);break;
+                case "next":c.drawLine(19,4,19,20,ink);p.moveTo(5,4);p.lineTo(15,12);p.lineTo(5,20);c.drawPath(p,ink);break;
+                case "shuffle":p.moveTo(3,7);p.cubicTo(9,7,14,17,20,17);p.moveTo(16,13);p.lineTo(20,17);p.lineTo(16,21);p.moveTo(3,17);p.cubicTo(9,17,14,7,20,7);p.moveTo(16,3);p.lineTo(20,7);p.lineTo(16,11);c.drawPath(p,ink);break;
+                case "repeat":case "repeat-one":p.moveTo(17,3);p.lineTo(21,7);p.lineTo(17,11);p.moveTo(21,7);p.lineTo(6,7);p.quadTo(3,7,3,10);p.lineTo(3,12);p.moveTo(7,21);p.lineTo(3,17);p.lineTo(7,13);p.moveTo(3,17);p.lineTo(18,17);p.quadTo(21,17,21,14);p.lineTo(21,12);c.drawPath(p,ink);if("repeat-one".equals(glyph)){ink.setStyle(android.graphics.Paint.Style.FILL);ink.setTextSize(8);c.drawText("1",9,14,ink);}break;
+                case "queue":c.drawRoundRect(3,3,17,21,2,2,ink);c.drawLine(7,8,13,8,ink);c.drawLine(7,12,13,12,ink);c.drawLine(7,16,11,16,ink);c.drawLine(19,7,22,7,ink);c.drawLine(19,12,22,12,ink);c.drawLine(19,17,22,17,ink);break;
+                case "lyrics":c.drawRoundRect(3,3,21,21,2,2,ink);c.drawLine(7,8,17,8,ink);c.drawLine(7,12,17,12,ink);c.drawLine(7,16,14,16,ink);break;
+                case "route":c.drawCircle(12,12,8.5f,ink);c.drawCircle(12,12,3,ink);break;
+                case "heart":case "heart-filled":p.moveTo(12,20);p.cubicTo(10,18,3,13,3,8);p.cubicTo(3,3,9,2,12,7);p.cubicTo(15,2,21,3,21,8);p.cubicTo(21,13,14,18,12,20);if("heart-filled".equals(glyph))ink.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(p,ink);break;
+                case "more":ink.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(5,12,1.8f,ink);c.drawCircle(12,12,1.8f,ink);c.drawCircle(19,12,1.8f,ink);break;
+                case "home":p.moveTo(3,11);p.lineTo(12,3);p.lineTo(21,11);p.moveTo(6,10);p.lineTo(6,21);p.lineTo(18,21);p.lineTo(18,10);c.drawPath(p,ink);break;
+                case "library":c.drawRoundRect(3,4,21,20,2,2,ink);c.drawLine(7,8,7,16,ink);c.drawLine(11,8,11,16,ink);c.drawLine(15,8,15,16,ink);break;
+                case "settings":c.drawCircle(12,12,8,ink);c.drawCircle(12,12,3,ink);for(int a=0;a<8;a++){double q=a*Math.PI/4;c.drawLine((float)(12+9*Math.cos(q)),(float)(12+9*Math.sin(q)),(float)(12+11*Math.cos(q)),(float)(12+11*Math.sin(q)),ink);}break;
+                default:c.drawCircle(12,12,8,ink);
+            }c.restore();
+        }
+    }
+    private TextView iconControl(String name,int size,View.OnClickListener click){AppleStyleIcon v=new AppleStyleIcon(name,size,TEXT);v.setOnClickListener(click);return v;}
+    private void setPlaybackIcon(TextView view,boolean playing){if(view instanceof AppleStyleIcon)((AppleStyleIcon)view).setGlyph(playing?"pause":"play");else if(view!=null)view.setText(playing?"Ⅱ":"▶");}
+
     private MorphCoverView transitionCover;
     private Bitmap currentArtworkBackdrop;
 
@@ -139,18 +170,18 @@ public class MainActivity extends Activity {
         setMarquee(now);setMarquee(nowArtist);
         meta.addView(now);LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);meta.addView(nowArtist,artistLp);
         mini.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        TextView queueMini=label("☷",19,TEXT,true);queueMini.setGravity(Gravity.CENTER);queueMini.setOnClickListener(v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();expandedPage.post(()->showQueueMode());});
+        TextView queueMini=iconControl("queue",19,v->{if(expandedPage.getVisibility()!=View.VISIBLE)expandPlayer();expandedPage.post(()->showQueueMode());});
         mini.addView(queueMini,new LinearLayout.LayoutParams(dp(38),dp(44)));
-        play=label("Ⅱ",18,TEXT,true);play.setGravity(Gravity.CENTER);play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(BG);
+        play=iconControl("pause",18,v->toggle());play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(contrastColor(ACCENT));
         mini.addView(play,new LinearLayout.LayoutParams(dp(42),dp(42)));
-        play.setOnClickListener(v->toggle());mini.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});meta.setOnClickListener(v->expandPlayer());
+        mini.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});meta.setOnClickListener(v->expandPlayer());
         bottom.addView(mini);
         seek=createSeek();seek.setProgressDrawable(new android.graphics.drawable.ClipDrawable(shape(ACCENT,dp(3),0,0),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL));
         LinearLayout.LayoutParams miniSeek=new LinearLayout.LayoutParams(-1,dp(5));miniSeek.topMargin=dp(3);bottom.addView(seek,miniSeek);
         time=label("0:00 / 0:00",9,MUTED,true);time.setPadding(dp(5),dp(2),0,0);bottom.addView(time);
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(8),dp(9),dp(8),dp(4));
         nav.setBackground(shape(palette==-1&&!isSystemDark()?0xDCE8EAED:0xB9232930,dp(28),0x335C6671,1));
-        LinearLayout home=navItem("⌂",english?"Home":"首页",true);LinearLayout library=navItem("♫",english?"Library":"曲库",false);LinearLayout settingsTab=navItem("⚙",english?"Settings":"设置",false);
+        LinearLayout home=navItem("home",english?"Home":"首页",true);LinearLayout library=navItem("library",english?"Library":"曲库",false);LinearLayout settingsTab=navItem("settings",english?"Settings":"设置",false);
         nav.addView(home,new LinearLayout.LayoutParams(0,dp(48),1));nav.addView(library,new LinearLayout.LayoutParams(0,dp(48),1));nav.addView(settingsTab,new LinearLayout.LayoutParams(0,dp(48),1));
         home.setOnClickListener(v->{list.setSelection(0);});library.setOnClickListener(v->{list.setSelection(0);});settingsTab.setOnClickListener(v->showSettings());
         LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);navLp.topMargin=dp(8);bottom.addView(nav,navLp);
@@ -161,7 +192,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout navItem(String glyph,String text,boolean active){
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setGravity(Gravity.CENTER);
-        TextView icon=label(glyph,18,active?ACCENT:MUTED,true);icon.setGravity(Gravity.CENTER);
+        TextView icon=new AppleStyleIcon(glyph,18,active?ACCENT:MUTED);
         TextView caption=label(text,9,active?TEXT:MUTED,active);caption.setGravity(Gravity.CENTER);
         wrap.addView(icon);wrap.addView(caption);return wrap;
     }
@@ -188,24 +219,24 @@ public class MainActivity extends Activity {
 
 
     private TextView createFavoriteAction(){
-        TextView star=label("☆",22,TEXT,true);
+        TextView star=iconControl("heart",22,v->{});
         star.setGravity(Gravity.CENTER);
         if(index>=0&&index<playbackQueue.size()){
             String key="favorite_"+Integer.toHexString(playbackQueue.get(index).uri.hashCode());
-            star.setText(getPreferences(0).getBoolean(key,false)?"★":"☆");
+            if(star instanceof AppleStyleIcon)((AppleStyleIcon)star).setGlyph(getPreferences(0).getBoolean(key,false)?"heart-filled":"heart");
         }
         star.setOnClickListener(v->{
             if(index<0||index>=playbackQueue.size())return;
             String key="favorite_"+Integer.toHexString(playbackQueue.get(index).uri.hashCode());
             boolean next=!getPreferences(0).getBoolean(key,false);
             getPreferences(0).edit().putBoolean(key,next).apply();
-            star.setText(next?"★":"☆");
+            if(star instanceof AppleStyleIcon)((AppleStyleIcon)star).setGlyph(next?"heart-filled":"heart");
         });
         return star;
     }
 
     private TextView createMoreAction(){
-        TextView more=label("•••",18,TEXT,true);
+        TextView more=iconControl("more",18,v->{});
         more.setGravity(Gravity.CENTER);
         more.setOnClickListener(v->{
             android.widget.PopupMenu menu=new android.widget.PopupMenu(this,more);
@@ -246,14 +277,14 @@ public class MainActivity extends Activity {
         LinearLayout controls=new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0,dp(7),0,dp(5));
-        footerShuffle=control("⤨",v->toggleShuffle());
-        footerRepeat=control(repeatMode==PlaybackQueue.REPEAT_ONE?"↻¹":"↻",v->cycleRepeat());
+        footerShuffle=iconControl("shuffle",20,v->toggleShuffle());
+        footerRepeat=iconControl(repeatMode==PlaybackQueue.REPEAT_ONE?"repeat-one":"repeat",20,v->cycleRepeat());
         footerShuffle.setTextColor(shuffleEnabled?ACCENT:TEXT);
         footerRepeat.setTextColor(repeatMode==PlaybackQueue.REPEAT_OFF?TEXT:ACCENT);
-        TextView previous=control("◀◀",v->previousTrack());
-        TextView toggle=control("Ⅱ",v->toggle());
+        TextView previous=iconControl("previous",22,v->previousTrack());
+        TextView toggle=iconControl("pause",25,v->toggle());
         expandedPlay=toggle;
-        TextView next=control("▶▶",v->nextTrack());
+        TextView next=iconControl("next",22,v->nextTrack());
         controls.addView(footerShuffle,new LinearLayout.LayoutParams(dp(42),dp(48)));
         controls.addView(previous,new LinearLayout.LayoutParams(dp(56),dp(48)));
         controls.addView(toggle,new LinearLayout.LayoutParams(dp(76),dp(48)));
@@ -262,9 +293,9 @@ public class MainActivity extends Activity {
         footer.addView(controls);
         LinearLayout tabs=new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER);
-        TextView lyricsTab=label("▤",19,TEXT,true);
-        TextView routeTab=label("◉",19,TEXT,true);
-        TextView queueTab=label("☷",19,TEXT,true);
+        TextView lyricsTab=iconControl("lyrics",19,v->{if(expandedSubMode==1)showPlayerMode();else showLyricMode();});
+        TextView routeTab=iconControl("route",19,v->showAudioRouteInfo());
+        TextView queueTab=iconControl("queue",19,v->showQueueMode());
         TextView[] tabViews={lyricsTab,routeTab,queueTab};
         for(TextView tab:tabViews){
             tab.setGravity(Gravity.CENTER);
@@ -338,7 +369,7 @@ public class MainActivity extends Activity {
         expandedTime=label("0:00",10,TEXT,true);expandedFormat=label("— · — kHz · — bit · — ch",9,MUTED,true);expandedDuration=label("0:00",10,MUTED,true);
         details.addView(expandedTime,new LinearLayout.LayoutParams(0,-2,1));details.addView(expandedFormat,new LinearLayout.LayoutParams(0,-2,3));details.addView(expandedDuration,new LinearLayout.LayoutParams(0,-2,1));expandedDuration.setGravity(Gravity.RIGHT);expandedContent.addView(details);
         LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(14),0,dp(12));
-        TextView shuffle=control("⤨",v->{});TextView previous=control("Ⅱ◀",v->previousTrack());expandedPlay=control("Ⅱ",v->toggle());TextView next=control("▶Ⅱ",v->nextTrack());TextView repeat=control("↻",v->{});
+        TextView shuffle=iconControl("shuffle",20,v->toggleShuffle());TextView previous=iconControl("previous",22,v->previousTrack());expandedPlay=iconControl("pause",25,v->toggle());TextView next=iconControl("next",22,v->nextTrack());TextView repeat=iconControl("repeat",20,v->cycleRepeat());
         controls.addView(shuffle,new LinearLayout.LayoutParams(dp(48),dp(58)));controls.addView(previous,new LinearLayout.LayoutParams(dp(60),dp(58)));controls.addView(expandedPlay,new LinearLayout.LayoutParams(dp(76),dp(58)));controls.addView(next,new LinearLayout.LayoutParams(dp(60),dp(58)));controls.addView(repeat,new LinearLayout.LayoutParams(dp(48),dp(58)));expandedContent.addView(controls);
         LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER);actions.setPadding(0,dp(4),0,dp(8));
         lyricsAction=label("♫  歌词",11,TEXT,true);queueAction=label("☷  播放队列",11,TEXT,true);
@@ -387,7 +418,7 @@ public class MainActivity extends Activity {
         repeatMode=playbackQueue.getRepeatMode();
         if(footerShuffle!=null)footerShuffle.setTextColor(shuffleEnabled?ACCENT:TEXT);
         if(footerRepeat!=null){
-            footerRepeat.setText(repeatMode==PlaybackQueue.REPEAT_ONE?"↻¹":"↻");
+            if(footerRepeat instanceof AppleStyleIcon)((AppleStyleIcon)footerRepeat).setGlyph(repeatMode==PlaybackQueue.REPEAT_ONE?"repeat-one":"repeat");
             footerRepeat.setTextColor(repeatMode==PlaybackQueue.REPEAT_OFF?TEXT:ACCENT);
         }
     }
@@ -855,8 +886,8 @@ public class MainActivity extends Activity {
                 try{
                     mp.start();
                     prepared=true;
-                    play.setText("Ⅱ");
-                    if(expandedPlay!=null)expandedPlay.setText("Ⅱ");
+                    setPlaybackIcon(play,true);
+                    if(expandedPlay!=null)setPlaybackIcon(expandedPlay,true);
                 }catch(RuntimeException e){
                     now.setText("播放启动失败，请尝试其他音频文件");
                     release();
@@ -866,7 +897,7 @@ public class MainActivity extends Activity {
                 if(player!=mp)return;
                 int next=playbackQueue.getNextIndex();
                 if(next>=0)playTrack(next);
-                else{play.setText("▶");if(expandedPlay!=null)expandedPlay.setText("▶");}
+                else{setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
             });
             candidate.setOnErrorListener((mp,w,e)->{
                 if(player==mp){
