@@ -569,7 +569,14 @@ public class MainActivity extends Activity {
             View decor=getWindow().getDecorView();
             int flags=decor.getSystemUiVisibility();
             int layoutFlags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
-            if(immersive)flags|=layoutFlags;else flags&=~layoutFlags;
+            int fullscreenFlag=View.SYSTEM_UI_FLAG_FULLSCREEN;
+            if(immersive){
+                // Hide only the status bar while the expanded player is open.
+                // Keep the navigation bar visible and let the artwork use the full display.
+                flags|=layoutFlags|fullscreenFlag;
+            }else{
+                flags&=~(layoutFlags|fullscreenFlag);
+            }
             decor.setSystemUiVisibility(flags);
         }
     }
