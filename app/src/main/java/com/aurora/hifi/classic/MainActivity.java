@@ -408,8 +408,8 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
         queueColumn=new LinearLayout(this);queueColumn.setOrientation(1);queueColumn.setPadding(0,dp(14),0,dp(24));
         queueColumn.setOnDragListener((target,event)->{
-            if(event.getAction()==View.DRAG_STARTED)return event.getClipDescription()!=null;
-            if(event.getAction()==View.DRAG_DROP){
+            if(event.getAction()==android.view.DragEvent.ACTION_DRAG_STARTED)return event.getClipDescription()!=null;
+            if(event.getAction()==android.view.DragEvent.ACTION_DROP){
                 try{
                     int from=Integer.parseInt(event.getClipData().getItemAt(0).getText().toString());
                     int to=tracks.size()-1;
