@@ -46,7 +46,8 @@ public class MainActivity extends Activity {
     private View expandedBackdropTint;
     private FrameLayout root, expandedPage;
     private LinearLayout expandedLyricColumn;
-    private ScrollView lyricScroll;
+    private ScrollView lyricScroll, playerScroll;
+    private FrameLayout lyricLayer;
     private LinearLayout expandedFooter;
     private boolean lyricImmersive=false;
     private Runnable lyricImmersiveTask;
@@ -85,6 +86,24 @@ public class MainActivity extends Activity {
             canvas.restoreToCount(layer);
         }
     }
+    // Masks only the lyric viewport's top edge, allowing lines to dissolve behind the fixed track header.
+    private final class LyricFadeFrameLayout extends FrameLayout {
+        private final Paint mask=new Paint(Paint.ANTI_ALIAS_FLAG);
+        LyricFadeFrameLayout(){super(MainActivity.this);setWillNotDraw(false);}
+        @Override protected void dispatchDraw(Canvas canvas){
+            int w=getWidth(),h=getHeight();
+            if(w<=0||h<=0){super.dispatchDraw(canvas);return;}
+            int save=canvas.saveLayer(0,0,w,h,null);
+            super.dispatchDraw(canvas);
+            float fade=Math.min(dp(76),h*.22f);
+            mask.setShader(new LinearGradient(0,0,0,fade,0x00FFFFFF,0xFFFFFFFF,Shader.TileMode.CLAMP));
+            mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            canvas.drawRect(0,0,w,fade,mask);
+            mask.setXfermode(null);mask.setShader(null);
+            canvas.restoreToCount(save);
+        }
+    }
+
     // Locally drawn Apple Music-style filled transport and bottom navigation glyphs.
     private final class AppleStyleIcon extends TextView {
         private String glyph;
@@ -421,7 +440,7 @@ public class MainActivity extends Activity {
         // No second opaque color wash: the cover's own alpha mask reveals the palette backdrop. 
         expandedBackdropTint.setBackgroundColor(0x14071327);
         expandedPage.addView(expandedBackdropTint,new FrameLayout.LayoutParams(-1,-1));
-        expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
+        expandedScroll=new ScrollView(this);playerScroll=expandedScroll;lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
         expandedContent=new LinearLayout(this);expandedContent.setOrientation(1);expandedContent.setPadding(0,0,0,dp(190));
         // Halcyon-style immersive artwork: the album image starts at the very top edge,
         // spans the display width, and softly dissolves into the player surface below.
@@ -486,30 +505,51 @@ public class MainActivity extends Activity {
         lyricMode=true;expandedSubMode=1;lyricImmersive=false;
         if(lyricImmersiveTask!=null)handler.removeCallbacks(lyricImmersiveTask);
         if(expandedFooter!=null){expandedFooter.animate().cancel();expandedFooter.setVisibility(View.VISIBLE);expandedFooter.setAlpha(1f);expandedFooter.setTranslationY(0f);}
-        expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(24));
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(12));
-        ImageView mini=new ImageView(this);mini.setScaleType(ImageView.ScaleType.CENTER_CROP);mini.setImageDrawable(cover.getDrawable());mini.setBackground(shape(PANEL2,dp(9),0,0));top.addView(mini,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        // Keep the original player scroll/content intact underneath; lyrics get their own viewport.
+        if(playerScroll!=null)playerScroll.setVisibility(View.GONE);
+        if(lyricLayer!=null)expandedPage.removeView(lyricLayer);
+        lyricLayer=new FrameLayout(this);
+        lyricLayer.setBackgroundColor(Color.TRANSPARENT);
+
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(18),dp(24),dp(18),dp(12));
+        ImageView mini=new ImageView(this);mini.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        mini.setImageDrawable(cover==null?null:cover.getDrawable());mini.setBackground(shape(PANEL2,dp(9),0,0));
+        top.addView(mini,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setPadding(dp(14),0,0,0);meta.setGravity(Gravity.CENTER_VERTICAL);
-        TextView miniTitle=label(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().title:"尚未播放",14,TEXT,true);TextView miniArtist=label(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().artist:"本地音乐",10,MUTED,false);setMarquee(miniTitle);setMarquee(miniArtist);meta.addView(miniTitle);meta.addView(miniArtist);
+        Track current=playbackQueue.getCurrentTrack();
+        TextView miniTitle=label(current!=null&&current.title!=null?current.title:"尚未播放",15,TEXT,true);
+        TextView miniArtist=label(current!=null&&current.artist!=null?current.artist:"本地音乐",11,TEXT,false);
+        setMarquee(miniTitle);setMarquee(miniArtist);meta.addView(miniTitle);meta.addView(miniArtist);
         top.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        top.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
-        top.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(38),dp(44)));
-        TextView lyricSize=label("Aa",14,ACCENT,true);lyricSize.setGravity(Gravity.CENTER);
+        top.addView(createFavoriteAction(),new LinearLayout.LayoutParams(dp(40),dp(48)));
+        top.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(40),dp(48)));
+        TextView lyricSize=label("Aa",15,TEXT,true);lyricSize.setGravity(Gravity.CENTER);
         lyricSize.setOnClickListener(v->showLyricSizeSettings());
-        top.addView(lyricSize,new LinearLayout.LayoutParams(dp(38),dp(44)));
-        TextView back=label("‹",27,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);expandedContent.addView(top);
-        expandedLyricHint=label("LYRICS",9,MUTED,true);expandedLyricHint.setGravity(Gravity.CENTER);expandedContent.addView(expandedLyricHint);
-        expandedScroll=new ScrollView(this);lyricScroll=expandedScroll;expandedScroll.setFillViewport(true);expandedScroll.setVerticalScrollBarEnabled(false);
-        LinearLayout holder=new LinearLayout(this);holder.setGravity(Gravity.TOP|Gravity.START);holder.setOrientation(1);holder.setPadding(dp(20),dp(16),dp(20),dp(20));
-        // Create the lyric list only on demand; keep every line left-aligned like a reading view.
+        top.addView(lyricSize,new LinearLayout.LayoutParams(dp(40),dp(48)));
+        TextView back=label("‹",28,TEXT,false);back.setGravity(Gravity.CENTER);back.setOnClickListener(v->showPlayerMode());
+        top.addView(back,new LinearLayout.LayoutParams(dp(30),dp(48)));
+        FrameLayout.LayoutParams topLp=new FrameLayout.LayoutParams(-1,dp(88),Gravity.TOP);
+        lyricLayer.addView(top,topLp);
+
+        LyricFadeFrameLayout fadeViewport=new LyricFadeFrameLayout();
+        ScrollView lyricsViewport=new ScrollView(this);lyricScroll=lyricsViewport;
+        lyricsViewport.setFillViewport(false);lyricsViewport.setVerticalScrollBarEnabled(false);
+        lyricsViewport.setClipToPadding(false);lyricsViewport.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout holder=new LinearLayout(this);holder.setGravity(Gravity.TOP|Gravity.START);holder.setOrientation(1);
+        // The active line is anchored at a fixed upper-left focus point; the list moves beneath it.
+        int focusY=dp(184);
+        holder.setPadding(dp(26),focusY,dp(22),dp(260));
         expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.START);
-        holder.addView(expandedLyricColumn);expandedScroll.addView(holder);
-        expandedContent.addView(expandedScroll,new LinearLayout.LayoutParams(-1,0,1));
-        expandedScroll.post(()->{
-            int centerPad=Math.max(dp(24),expandedScroll.getHeight()/2-dp(28));
-            holder.setPadding(dp(20),centerPad,dp(20),centerPad);
-            if(currentLyric>=0)updateLyricHighlight(currentLyric,true);
-        });
+        holder.addView(expandedLyricColumn,new LinearLayout.LayoutParams(-1,-2));
+        lyricsViewport.addView(holder);
+        fadeViewport.addView(lyricsViewport,new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout.LayoutParams viewportLp=new FrameLayout.LayoutParams(-1,-1);
+        viewportLp.topMargin=dp(88);
+        lyricLayer.addView(fadeViewport,viewportLp);
+        expandedPage.addView(lyricLayer,new FrameLayout.LayoutParams(-1,-1));
+        if(expandedFooter!=null)expandedFooter.bringToFront();
+        expandedLyricHint=null;
         refreshExpandedLyrics();
         scheduleLyricImmersion();
     }
@@ -542,7 +582,10 @@ public class MainActivity extends Activity {
     }
 
     private void showQueueMode(){
-        lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
+        lyricMode=false;expandedSubMode=2;
+        if(lyricLayer!=null){expandedPage.removeView(lyricLayer);lyricLayer=null;}
+        if(playerScroll!=null)playerScroll.setVisibility(View.VISIBLE);
+        expandedContent.removeAllViews();expandedContent.setPadding(dp(20),dp(8),dp(20),dp(190));
         LinearLayout compact=new LinearLayout(this);compact.setGravity(Gravity.CENTER_VERTICAL);compact.setPadding(0,dp(10),0,dp(12));
         ImageView compactCover=new ImageView(this);compactCover.setScaleType(ImageView.ScaleType.CENTER_CROP);compactCover.setImageDrawable(cover.getDrawable());compactCover.setBackground(shape(PANEL2,dp(9),0,0));
         compact.addView(compactCover,new LinearLayout.LayoutParams(dp(44),dp(44)));
@@ -762,7 +805,8 @@ public class MainActivity extends Activity {
         }
         if(scroll&&active>=0&&active<expandedLyricViews.size()&&lyricScroll!=null){
             final View target=expandedLyricViews.get(active);
-            lyricScroll.post(()->lyricScroll.smoothScrollTo(0,Math.max(0,target.getTop()-lyricScroll.getHeight()/2+target.getHeight()/2)));
+            final int focusY=dp(184);
+            lyricScroll.post(()->lyricScroll.smoothScrollTo(0,Math.max(0,target.getTop()-focusY)));
         }
     }
 
