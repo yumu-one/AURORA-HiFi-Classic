@@ -23,8 +23,10 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private static final int REQ_STORAGE=41, REQ_LRC=42;
-    private static final int BG=0xFF0B0D10, PANEL=0xFF15191E, PANEL2=0xFF1D232A;
-    private static final int TEXT=0xFFF0F2F4, MUTED=0xFF929BA5, ACCENT=0xFFD4DCE4;
+    private int BG=0xFF0B0D10, PANEL=0xFF15191E, PANEL2=0xFF1D232A;
+    private int TEXT=0xFFF0F2F4, MUTED=0xFF929BA5, ACCENT=0xFFD4DCE4;
+    private boolean english=false;
+    private int palette=0;
     private final List<Track> tracks=new ArrayList<Track>();
     private final List<LrcLine> lyrics=new ArrayList<LrcLine>();
     private TrackAdapter adapter;
@@ -40,6 +42,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        english=getPreferences(0).getBoolean("english",false); palette=getPreferences(0).getInt("palette",0); applyPalette();
         if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
         buildUi();
         adapter=new TrackAdapter(this,new ArrayList<Track>());
@@ -57,26 +60,26 @@ public class MainActivity extends Activity {
         TextView logo=label("A U R O R A",22,TEXT,true);if(Build.VERSION.SDK_INT>=21)logo.setLetterSpacing(0.12f);
         TextView edition=label("REFERENCE AUDIO PLAYER  /  CLASSIC",9,MUTED,true);
         brand.addView(logo);brand.addView(edition);
-        TextView mark=label("01  /  LOCAL",10,ACCENT,true);mark.setGravity(Gravity.CENTER);
+        TextView mark=label("⚙  "+(english?"SETTINGS":"设置"),10,ACCENT,true);mark.setGravity(Gravity.CENTER);mark.setOnClickListener(v->showSettings());
         GradientDrawable markBg=shape(PANEL2,dp(7),0xFF303841,1);mark.setBackground(markBg);mark.setPadding(dp(12),dp(9),dp(12),dp(9));
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));header.addView(mark);
         page.addView(header);
         View gap=new View(this);page.addView(gap,new LinearLayout.LayoutParams(1,dp(22)));
 
         LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=label("音乐库",25,TEXT,true);
-        status=label("正在准备本地曲库",11,MUTED,false);
+        TextView title=label(english?"MUSIC LIBRARY":"音乐库",25,TEXT,true);
+        status=label(english?"Preparing library":"正在准备本地曲库",11,MUTED,false);
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);heading.addView(title);heading.addView(status);
         titleRow.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView refresh=label("↻",24,ACCENT,false);refresh.setGravity(Gravity.CENTER);refresh.setBackground(shape(PANEL,dp(12),0xFF303841,1));refresh.setPadding(dp(14),dp(7),dp(14),dp(7));refresh.setOnClickListener(v->scan());
         titleRow.addView(refresh);page.addView(titleRow);
         View g2=new View(this);page.addView(g2,new LinearLayout.LayoutParams(1,dp(16)));
 
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setHint("搜索曲名、艺术家或专辑");search.setTextSize(14);search.setPadding(dp(15),0,dp(15),0);search.setBackground(shape(PANEL,dp(12),0xFF293039,1));
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(TEXT);search.setHintTextColor(MUTED);search.setHint(english?"Search title, artist or album":"搜索曲名、艺术家或专辑");search.setTextSize(14);search.setPadding(dp(15),0,dp(15),0);search.setBackground(shape(PANEL,dp(12),0xFF293039,1));
         page.addView(search,new LinearLayout.LayoutParams(-1,dp(48)));
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter(s.toString());}public void afterTextChanged(Editable e){}});
         View g3=new View(this);page.addView(g3,new LinearLayout.LayoutParams(1,dp(13)));
-        TextView section=label("ALL TRACKS                                      TITLE / ARTIST",9,MUTED,true);page.addView(section);
+        TextView section=label(english?"ALL TRACKS                                      TITLE / ARTIST":"全部曲目                                      标题 / 艺术家",9,MUTED,true);page.addView(section);
         list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(0xFF252B32));list.setDividerHeight(dp(1));list.setCacheColorHint(Color.TRANSPARENT);list.setSelector(android.R.color.transparent);list.setBackgroundColor(BG);
         page.addView(list,new LinearLayout.LayoutParams(-1,0,1));
 
@@ -93,13 +96,31 @@ public class MainActivity extends Activity {
         dock.addView(seek,new LinearLayout.LayoutParams(-1,dp(24)));
         LinearLayout foot=new LinearLayout(this);foot.setGravity(Gravity.CENTER_VERTICAL);
         time=label("0:00  /  0:00",10,MUTED,true);
-        TextView importButton=label("导入 LRC",10,ACCENT,true);importButton.setPadding(dp(12),dp(6),dp(12),dp(6));importButton.setBackground(shape(PANEL2,dp(8),0,0));importButton.setOnClickListener(v->chooseLrc());
+        TextView importButton=label(english?"IMPORT LRC":"导入 LRC",10,ACCENT,true);importButton.setPadding(dp(12),dp(6),dp(12),dp(6));importButton.setBackground(shape(PANEL2,dp(8),0,0));importButton.setOnClickListener(v->chooseLrc());
         foot.addView(time,new LinearLayout.LayoutParams(0,-2,1));foot.addView(importButton);dock.addView(foot);
-        lyric=label("选择歌曲后载入同步歌词",12,MUTED,false);lyric.setGravity(Gravity.CENTER);lyric.setPadding(0,dp(8),0,0);dock.addView(lyric);
+        lyric=label(english?"Load synchronized lyrics after selecting a track":"选择歌曲后载入同步歌词",12,MUTED,false);lyric.setGravity(Gravity.CENTER);lyric.setPadding(0,dp(8),0,0);dock.addView(lyric);
         View dockGap=new View(this);page.addView(dockGap,new LinearLayout.LayoutParams(1,dp(10)));page.addView(dock);
         setContentView(page);
     }
 
+    private void applyPalette(){
+        if(palette==1){BG=0xFF101820;PANEL=0xFF1B2935;PANEL2=0xFF26394A;ACCENT=0xFF79C7D8;}
+        else if(palette==2){BG=0xFF171014;PANEL=0xFF251820;PANEL2=0xFF35212C;ACCENT=0xFFE6A0B8;}
+        else if(palette==3){BG=0xFF10170F;PANEL=0xFF1B2819;PANEL2=0xFF293A25;ACCENT=0xFFB7D98B;}
+        else{BG=0xFF0B0D10;PANEL=0xFF15191E;PANEL2=0xFF1D232A;ACCENT=0xFFD4DCE4;}
+    }
+    private void showSettings(){
+        final String[] languages={"简体中文","English"};
+        new android.app.AlertDialog.Builder(this).setTitle(english?"Language":"语言")
+            .setSingleChoiceItems(languages,english?1:0,(d,w)->{english=(w==1);getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();showPaletteSettings();})
+            .setNegativeButton(english?"Cancel":"取消",null).show();
+    }
+    private void showPaletteSettings(){
+        final String[] names=english?new String[]{"Obsidian / Silver","Ocean / Cyan","Burgundy / Rose","Forest / Lime"}:new String[]{"曜石黑 / 银白","深海蓝 / 冰青","勃艮第 / 玫瑰","森林绿 / 青柠"};
+        new android.app.AlertDialog.Builder(this).setTitle(english?"Color theme":"颜色主题")
+            .setSingleChoiceItems(names,palette,(d,w)->{palette=w;getPreferences(0).edit().putInt("palette",palette).apply();d.dismiss();recreate();})
+            .setNegativeButton(english?"Cancel":"取消",null).show();
+    }
     private void filter(String q){if(adapter==null)return;String s=q==null?"":q.trim().toLowerCase(Locale.ROOT);List<Track> out=new ArrayList<Track>();for(Track t:tracks){String v=(t.title+" "+t.artist+" "+t.album).toLowerCase(Locale.ROOT);if(v.contains(s))out.add(t);}adapter.setTracks(out);status.setText(out.size()+" 首曲目  /  本地文件");}
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private GradientDrawable shape(int color,int radius,int stroke,int width){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);if(width>0)d.setStroke(width,stroke);return d;}
