@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private final Handler handler=new Handler();
     private Runnable ticker;
     private boolean playerTransition=false, lyricMode=false;
+    private int expandedSubMode=0;
     private LinearLayout expandedContent, queueColumn;
     private ScrollView expandedScroll;
     private TextView expandedFormat, expandedDuration, queueAction, lyricsAction;
@@ -194,7 +195,7 @@ public class MainActivity extends Activity {
     }
 
     private void showLyricMode(){
-        lyricMode=true;expandedContent.removeAllViews();
+        lyricMode=true;expandedSubMode=1;expandedContent.removeAllViews();
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(14),dp(18),dp(12));
         ImageView mini=new ImageView(this);mini.setScaleType(ImageView.ScaleType.CENTER_CROP);mini.setImageDrawable(cover.getDrawable());top.addView(mini,new LinearLayout.LayoutParams(dp(76),dp(76)));
         LinearLayout meta=new LinearLayout(this);meta.setOrientation(1);meta.setPadding(dp(14),0,0,0);meta.setGravity(Gravity.CENTER_VERTICAL);
@@ -211,7 +212,7 @@ public class MainActivity extends Activity {
         refreshExpandedLyrics();
     }
     private void showQueueMode(){
-        lyricMode=false;expandedContent.removeAllViews();
+        lyricMode=false;expandedSubMode=2;expandedContent.removeAllViews();
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(18),dp(20),dp(14));
         TextView back=label("‹",30,TEXT,false);back.setOnClickListener(v->showPlayerMode());top.addView(back);
         TextView title=label("播放序列",18,TEXT,true);title.setPadding(dp(14),0,0,0);top.addView(title);expandedContent.addView(top);
@@ -254,7 +255,7 @@ public class MainActivity extends Activity {
             .setInterpolator(new android.view.animation.AccelerateInterpolator())
             .withEndAction(()->{expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);expandedPage.setScaleX(1f);expandedPage.setScaleY(1f);playerTransition=false;}).start();
     }
-    @Override public void onBackPressed(){if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){collapsePlayer();return;}super.onBackPressed();}
+    @Override public void onBackPressed(){if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
 
     private void refreshExpandedLyrics(){
         if(expandedTitle==null)return;
