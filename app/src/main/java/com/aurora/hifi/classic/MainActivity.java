@@ -1108,7 +1108,7 @@ public class MainActivity extends Activity {
     private void showLanguageSettings(){final String[] a={"简体中文","English"};new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
     private void applyMiniLayoutSettings(){
-        if(miniPlayerBar!=null){miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));miniPlayerBar.setMinimumHeight(dp(miniBarHeightDp));}
+        if(miniPlayerBar!=null){miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));miniPlayerBar.setMinimumHeight(dp(miniBarHeightDp));int vertical=Math.max(2,(miniBarHeightDp-48)/2);miniPlayerBar.setPadding(dp(9),dp(vertical),dp(8),dp(vertical));}
         if(miniSongMeta!=null)miniSongMeta.setTranslationY(dp(miniInfoOffsetDp));
         if(now!=null)now.setTextSize(miniInfoTextSize);
         if(nowArtist!=null)nowArtist.setTextSize(Math.max(9,miniInfoTextSize-3));
