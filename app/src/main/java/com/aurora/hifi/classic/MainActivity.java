@@ -347,6 +347,7 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
         expandedPage.addView(buildSharedPlaybackFooter(),footerLp);
         root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
+        applyAccentToPlayerTree(expandedPage);
     }
 
     private void showLyricMode(){
