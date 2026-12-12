@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
         TextView playMini=iconControl("play",18,v->toggle());
         TextView nextMini=iconControl("next",18,v->nextTrack());
         mini.addView(previousMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
-        play=playMini;play.setBackground(shape(ACCENT,dp(21),0,0));play.setTextColor(contrastColor(ACCENT));
+        play=playMini;play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(0xFFF4F6FA);
         mini.addView(play,new LinearLayout.LayoutParams(dp(40),dp(40)));
         mini.addView(nextMini,new LinearLayout.LayoutParams(dp(34),dp(42)));
         mini.setOnClickListener(v->expandPlayer());cover.setOnClickListener(v->expandPlayer());cover.setOnLongClickListener(v->{expandPlayer();return true;});meta.setOnClickListener(v->expandPlayer());
@@ -1197,7 +1197,7 @@ public class MainActivity extends Activity {
         PANEL2=blendColor(0xFF252B32,ACCENT,0.20f);
         int softAccent=blendColor(TEXT,ACCENT,0.38f);
         if(root!=null)root.setBackgroundColor(BG);
-        if(play!=null){play.setBackground(shape(ACCENT,dp(22),0,0));play.setTextColor(contrastColor(ACCENT));}
+        if(play!=null){play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(0xFFF4F6FA);}
         if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(0xFFF4F6FA);}
         if(now!=null)now.setTextColor(ACCENT);
         if(nowArtist!=null)nowArtist.setTextColor(softAccent);
@@ -1208,7 +1208,7 @@ public class MainActivity extends Activity {
         if(expandedCover!=null)expandedCover.setBackground(shape(PANEL2,dp(22),0,0));
         if(seek!=null&&Build.VERSION.SDK_INT>=21){
             android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(ACCENT);
-            seek.setProgressTintList(tint);seek.setThumbTintList(tint);
+            seek.setProgressTintList(tint);seek.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFFE8EEF8));
             seek.setProgressDrawable(new android.graphics.drawable.ClipDrawable(shape(ACCENT,dp(3),0,0),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL));
         }
         if(expandedSeek!=null&&Build.VERSION.SDK_INT>=21){
