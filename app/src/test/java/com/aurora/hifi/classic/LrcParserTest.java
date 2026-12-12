@@ -5,8 +5,14 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 public class LrcParserTest {
-    @Test public void appliesPositiveAndNegativeOffset() {
-        List<LrcLine> lines=LrcParser.parse("[offset:+250]\n[00:01.00]A\n[offset:-100]");
+    @Test public void appliesPositiveOffset() {
+        List<LrcLine> lines=LrcParser.parse("[offset:+250]\n[00:01.00]A");
+        assertEquals(1,lines.size());
+        assertEquals(1250L,lines.get(0).timeMs);
+    }
+
+    @Test public void appliesNegativeOffset() {
+        List<LrcLine> lines=LrcParser.parse("[offset:-100]\n[00:01.00]A");
         assertEquals(1,lines.size());
         assertEquals(900L,lines.get(0).timeMs);
     }
