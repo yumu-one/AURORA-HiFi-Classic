@@ -294,7 +294,8 @@ public class MainActivity extends Activity {
             light
                 ?new int[]{0xC9C7CDD3,0xBFC0C6CD,0xC9C7CDD3}
                 :new int[]{0xB94D5660,0xB23E4650,0xB94D5660});
-        glass.setCornerRadius(dp(19));
+        // Full capsule silhouette: both left and right ends stay completely rounded.
+        glass.setCornerRadius(dp(999));
         glass.setStroke(dp(1),light?0x66717C87:0x667F8A96);
         return glass;
     }
