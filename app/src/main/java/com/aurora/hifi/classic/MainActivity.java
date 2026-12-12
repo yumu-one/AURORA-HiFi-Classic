@@ -10,6 +10,12 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
+import android.media.MediaMetadataRetriever;
+import android.graphics.BitmapFactory;
+import android.provider.DocumentsContract;
+import android.os.Environment;
+import android.provider.Settings;
+import android.widget.ImageView;
 import android.net.Uri;
 import android.os.*;
 import android.provider.MediaStore;
@@ -22,7 +28,7 @@ import java.io.IOException;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    private static final int REQ_STORAGE=41, REQ_LRC=42;
+    private static final int REQ_STORAGE=41, REQ_LRC=42, REQ_FOLDER=43, REQ_ALL_FILES=44;
     private int BG=0xFF0B0D10, PANEL=0xFF15191E, PANEL2=0xFF1D232A;
     private int TEXT=0xFFF0F2F4, MUTED=0xFF929BA5, ACCENT=0xFFD4DCE4;
     private boolean english=false;
@@ -31,6 +37,9 @@ public class MainActivity extends Activity {
     private final List<LrcLine> lyrics=new ArrayList<LrcLine>();
     private TrackAdapter adapter;
     private TextView status,now,lyric,time,play;
+    private ImageView cover;
+    private Uri selectedTree;
+    private final Map<String,Uri> folderLyrics=new HashMap<String,Uri>();
     private EditText search;
     private ListView list;
     private MediaPlayer player;
@@ -42,7 +51,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        english=getPreferences(0).getBoolean("english",false); palette=getPreferences(0).getInt("palette",0); applyPalette();
+        english=getPreferences(0).getBoolean("english",false); palette=getPreferences(0).getInt("palette",0); String savedTree=getPreferences(0).getString("music_tree",null);if(savedTree!=null)try{selectedTree=Uri.parse(savedTree);}catch(Exception ignored){} applyPalette();
         if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
         buildUi();
         adapter=new TrackAdapter(this,new ArrayList<Track>());
@@ -64,6 +73,10 @@ public class MainActivity extends Activity {
         GradientDrawable markBg=shape(PANEL2,dp(7),0xFF303841,1);mark.setBackground(markBg);mark.setPadding(dp(12),dp(9),dp(12),dp(9));
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));header.addView(mark);
         page.addView(header);
+        LinearLayout folderRow=new LinearLayout(this);folderRow.setGravity(Gravity.CENTER_VERTICAL);folderRow.setPadding(0,dp(12),0,0);
+        TextView chooseFolder=label(english?"＋ SELECT MUSIC FOLDER":"＋ 选择音乐文件夹",11,ACCENT,true);chooseFolder.setPadding(dp(12),dp(9),dp(12),dp(9));chooseFolder.setBackground(shape(PANEL2,dp(8),0xFF303841,1));chooseFolder.setOnClickListener(v->chooseMusicFolder());
+        TextView allFiles=label(english?"ALL FILES ACCESS":"所有文件权限",10,MUTED,true);allFiles.setGravity(Gravity.CENTER);allFiles.setPadding(dp(12),dp(9),dp(12),dp(9));allFiles.setOnClickListener(v->requestAllFilesAccess());
+        folderRow.addView(chooseFolder,new LinearLayout.LayoutParams(0,-2,1));folderRow.addView(allFiles);page.addView(folderRow);
         View gap=new View(this);page.addView(gap,new LinearLayout.LayoutParams(1,dp(22)));
 
         LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -85,7 +98,7 @@ public class MainActivity extends Activity {
 
         LinearLayout dock=new LinearLayout(this);dock.setOrientation(1);dock.setPadding(dp(15),dp(13),dp(15),dp(12));dock.setBackground(shape(PANEL,dp(16),0xFF2A3139,1));
         LinearLayout trackRow=new LinearLayout(this);trackRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView disc=label("◉",27,ACCENT,true);disc.setGravity(Gravity.CENTER);disc.setBackground(shape(PANEL2,dp(10),0,0));trackRow.addView(disc,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(10),0,0));trackRow.addView(cover,new LinearLayout.LayoutParams(dp(58),dp(58)));
         LinearLayout trackMeta=new LinearLayout(this);trackMeta.setOrientation(1);trackMeta.setPadding(dp(12),0,0,0);
         now=label("尚未播放",14,TEXT,true);TextView sub=label("AURORA  /  READY",9,MUTED,true);trackMeta.addView(now);trackMeta.addView(sub);
         trackRow.addView(trackMeta,new LinearLayout.LayoutParams(0,-2,1));
@@ -127,16 +140,48 @@ public class MainActivity extends Activity {
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
 
     private void requestAccess(){
+        if(Build.VERSION.SDK_INT>=30 && !Environment.isExternalStorageManager()){
+            status.setText("请授予所有文件访问权限，或选择音乐文件夹");scan();return;
+        }
         String permission = Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_AUDIO" : Manifest.permission.READ_EXTERNAL_STORAGE;
-        if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{permission},REQ_STORAGE);
-        else scan();
+        if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(permission)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{permission},REQ_STORAGE); else scan();
+    }
+    private void requestAllFilesAccess(){
+        if(Build.VERSION.SDK_INT<30){requestAccess();return;}
+        if(Environment.isExternalStorageManager()){Toast.makeText(this,"已获得所有文件访问权限",Toast.LENGTH_SHORT).show();return;}
+        try{Intent i=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);i.setData(Uri.parse("package:"+getPackageName()));startActivityForResult(i,REQ_ALL_FILES);}
+        catch(Exception e){try{startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}catch(Exception ignored){}}
+    }
+    private void chooseMusicFolder(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try{startActivityForResult(i,REQ_FOLDER);}catch(Exception e){Toast.makeText(this,"系统不支持文件夹选择",Toast.LENGTH_SHORT).show();}
+    }
+    private String baseName(String n){if(n==null)return "";int d=n.lastIndexOf('.');return (d>0?n.substring(0,d):n).toLowerCase(Locale.ROOT);}
+    private void scanSelectedFolder(final Uri tree){
+        status.setText("正在扫描所选文件夹…");
+        new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();folderLyrics.clear();scanTree(tree,out,0);Collections.sort(out,(a,b)->a.title.compareToIgnoreCase(b.title));return out;}
+            protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("文件夹已索引 / "+tracks.size()+" 首曲目");}}.execute();
+    }
+    private void scanTree(Uri tree,List<Track> out,int depth){
+        if(depth>12)return;Cursor c=null;
+        try{String id=DocumentsContract.getTreeDocumentId(tree);Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
+            c=getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);if(c==null)return;
+            while(c.moveToNext()){String doc=c.getString(0),name=c.getString(1),mime=c.getString(2);Uri child=DocumentsContract.buildDocumentUriUsingTree(tree,doc);
+                if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){scanTree(child,out,depth+1);continue;}
+                String lower=name==null?"":name.toLowerCase(Locale.ROOT);
+                if(lower.endsWith(".lrc")){folderLyrics.put(baseName(name),child);continue;}
+                if(!(mime!=null&&mime.startsWith("audio/"))&&!lower.matches(".*\\.(mp3|flac|wav|m4a|aac|ogg|opus|ape|aiff|wma)$"))continue;
+                MediaMetadataRetriever mmr=new MediaMetadataRetriever();try{mmr.setDataSource(this,child);String title=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),artist=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),album=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),dur=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);out.add(new Track(child.toString().hashCode(),title==null?name:title,artist,album,dur==null?0:Long.parseLong(dur),child.toString()));}catch(Exception ignored){}finally{try{mmr.release();}catch(Exception ignored){}}
+            }
+        }catch(Exception ignored){}finally{if(c!=null)c.close();}
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==REQ_STORAGE){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)scan();else status.setText("未获得音乐读取权限，请在系统设置中允许访问音频文件");}}
-    private void scan(){status.setText("正在扫描本地音频…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();Cursor c=null;try{Uri u=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.DURATION};c=getContentResolver().query(u,cols,MediaStore.Audio.Media.IS_MUSIC+" != 0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID));out.add(new Track(id,c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)),c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)),ContentUris.withAppendedId(u,id).toString()));}}catch(Exception ignored){}finally{if(c!=null)c.close();}return out;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("曲库已索引  /  "+tracks.size()+" 首曲目");}}.execute();}
+    private void scan(){if(selectedTree!=null){scanSelectedFolder(selectedTree);return;}status.setText("正在扫描本地音频…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();Cursor c=null;try{Uri u=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.DURATION};c=getContentResolver().query(u,cols,MediaStore.Audio.Media.IS_MUSIC+" != 0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID));out.add(new Track(id,c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)),c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)),ContentUris.withAppendedId(u,id).toString()));}}catch(Exception ignored){}finally{if(c!=null)c.close();}return out;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("曲库已索引  /  "+tracks.size()+" 首曲目");}}.execute();}
     private void chooseLrc(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_LRC);}catch(Exception e){Toast.makeText(this,"当前系统不支持文件选择器",Toast.LENGTH_SHORT).show();}}
-    @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_LRC&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));lyric.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");}catch(Exception e){lyric.setText("歌词读取失败");}}}
-    private void playTrack(int p){if(tracks.isEmpty()||p<0||p>=tracks.size())return;release();index=p;lyrics.clear();lyric.setText("请导入当前歌曲的 .lrc 歌词");Track t=tracks.get(p);now.setText(t.title);try{player=new MediaPlayer();player.setDataSource(this,Uri.parse(t.uri));player.setOnPreparedListener(mp->{prepared=true;mp.start();play.setText("Ⅱ");});player.setOnCompletionListener(mp->{if(index+1<tracks.size())playTrack(index+1);else play.setText("▶");});player.setOnErrorListener((mp,w,e)->{now.setText("音频解码或读取失败");release();return true;});player.prepareAsync();}catch(IOException e){now.setText("无法打开音频文件");release();}}
+    @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_ALL_FILES){if(Build.VERSION.SDK_INT>=30&&Environment.isExternalStorageManager())scan();else status.setText("尚未授予所有文件访问权限");return;}if(r==REQ_FOLDER&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri tree=data.getData();try{getContentResolver().takePersistableUriPermission(tree,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}selectedTree=tree;getPreferences(0).edit().putString("music_tree",tree.toString()).apply();scanSelectedFolder(tree);return;}if(r==REQ_LRC&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));lyric.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");}catch(Exception e){lyric.setText("歌词读取失败");}}}
+    private void playTrack(int p){if(tracks.isEmpty()||p<0||p>=tracks.size())return;release();index=p;lyrics.clear();Track t=tracks.get(p);now.setText(t.title);loadCover(t);Uri sidecar=folderLyrics.get(baseName(t.title));if(sidecar==null)sidecar=folderLyrics.get(baseNameFromUri(t.uri));if(sidecar!=null)try{lyrics.addAll(LrcParser.parse(LyricReader.read(this,sidecar)));}catch(Exception ignored){}lyric.setText(lyrics.isEmpty()?"请导入当前歌曲的 .lrc 歌词":"已自动载入同步歌词 · "+lyrics.size()+" 行");try{player=new MediaPlayer();player.setDataSource(this,Uri.parse(t.uri));player.setOnPreparedListener(mp->{prepared=true;mp.start();play.setText("Ⅱ");});player.setOnCompletionListener(mp->{if(index+1<tracks.size())playTrack(index+1);else play.setText("▶");});player.setOnErrorListener((mp,w,e)->{now.setText("音频解码或读取失败");release();return true;});player.prepareAsync();}catch(IOException e){now.setText("无法打开音频文件");release();}}
+    private String baseNameFromUri(String value){try{return baseName(Uri.parse(value).getLastPathSegment());}catch(Exception e){return "";}}
+    private void loadCover(Track t){if(cover==null)return;cover.setImageDrawable(null);MediaMetadataRetriever m=new MediaMetadataRetriever();try{m.setDataSource(this,Uri.parse(t.uri));byte[] b=m.getEmbeddedPicture();if(b!=null)cover.setImageBitmap(BitmapFactory.decodeByteArray(b,0,b.length));}catch(Exception ignored){}finally{try{m.release();}catch(Exception ignored){}}}
     private void toggle(){if(player==null){if(!tracks.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();play.setText("▶");}else{player.start();play.setText("Ⅱ");}}
     private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&player!=null)try{int d=player.getDuration(),p=player.getCurrentPosition();if(d>0){time.setText(Track.formatTime(p)+"  /  "+Track.formatTime(d));if(!seeking)seek.setProgress((int)(p*1000f/d));int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0)lyric.setText(lyrics.get(a).text);}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
     private void release(){prepared=false;if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}if(play!=null)play.setText("▶");}
