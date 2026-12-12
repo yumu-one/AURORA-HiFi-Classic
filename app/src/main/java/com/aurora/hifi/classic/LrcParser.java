@@ -59,7 +59,7 @@ public final class LrcParser {
             if(!grouped.isEmpty()&&grouped.get(grouped.size()-1).timeMs==line.timeMs){
                 LrcLine previous=grouped.remove(grouped.size()-1);
                 String combined=previous.text.contains("\n"+line.text)
-                    ?previous.text:previous.text+"\\n"+line.text;
+                    ?previous.text:previous.text+"\n"+line.text;
                 grouped.add(new LrcLine(line.timeMs,combined));
             }else{
                 grouped.add(line);
