@@ -3,8 +3,8 @@
 Local Hi-Fi music player for Android 4.4+ (API 19+).
 
 ## Current Classic build
-Version 0.9.0 — reliable image cropping and system theme support.
-- Tap the compact playback deck to open a full-screen player; use the down control or Back to collapse.
+Version 0.10.0 — cover-led player redesign and animated expansion.
+- Tap or long-press the compact cover to expand it into the full-screen player with a cover-led reveal animation.
 - Full synchronized LRC lyrics with active-line emphasis and automatic scrolling.
 - Select a local image as the player background; the image URI and blur setting persist across launches.
 - Adjustable background blur, processed on a downscaled bitmap for legacy Android compatibility, with a dark readability overlay.
@@ -32,3 +32,13 @@ GitHub Actions builds a debug APK on pushes to main/master and manual workflow d
 - Adds bounded image decoding to avoid oversized bitmap allocation and clearer image-read errors.
 - Default color profile follows the device light/dark appearance; the four manual color profiles remain selectable.
 - Applies a restrained product-specific design review inspired by the Unslop project, without adding runtime dependencies.
+
+
+## Version 0.10.0
+- Rebuilds the expanded player around a full-width 4:3 album-cover hero, with title and artist aligned at the lower-left.
+- Places the seek bar, elapsed/total time and detected audio container, sample rate and channel count beneath the cover.
+- Centers previous, play/pause and next controls in one row.
+- Adds separate Lyrics and Play Queue destinations.
+- Lyrics mode moves the cover to the upper-left beside track metadata; the active line is enlarged and emphasized while surrounding lines progressively soften.
+- The mini-player cover can be tapped or long-pressed. Expansion animates an image overlay from the thumbnail into the large cover area.
+- Audio format details are read from the Android MediaExtractor when the selected file exposes them. Bit depth is shown as unavailable when the platform does not report it; it is not guessed.
