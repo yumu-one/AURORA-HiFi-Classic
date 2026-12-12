@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll, playerScroll;
     private FrameLayout lyricLayer;
-    private LinearLayout expandedFooter;
+    private LinearLayout expandedFooter, expandedSongInfo;
     private boolean lyricImmersive=false;
     private Runnable lyricImmersiveTask;
     private Uri backgroundUri;
@@ -381,6 +381,13 @@ public class MainActivity extends Activity {
         footer.setPadding(dp(20),dp(10),dp(20),dp(10));
         footer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{0x00121C30,0x8C101A2D,0xE6101B30,0xF20B172A}));
+        // Keep track metadata physically attached to the playback controls.
+        // This prevents the scrollable artwork area from leaving an arbitrary gap
+        // between the title/actions and the seek bar on tall displays.
+        if(expandedSongInfo!=null){
+            if(expandedSongInfo.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)expandedSongInfo.getParent()).removeView(expandedSongInfo);
+            footer.addView(expandedSongInfo,new LinearLayout.LayoutParams(-1,-2));
+        }
         SeekBar bar=expandedSeek;
         if(bar==null)bar=createSeek();
         if(bar.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)bar.getParent()).removeView(bar);
@@ -476,7 +483,7 @@ public class MainActivity extends Activity {
         artworkFrame.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.61f));
         expandedContent.addView(artworkFrame,new LinearLayout.LayoutParams(-1,artworkHeight));
-        LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(24),dp(17),dp(24),dp(6));
+        LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(4),dp(2),dp(4),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
         expandedTitle=label("尚未播放",25,0xFFF4F5F8,true);expandedArtist=label("本地音乐",18,0xFFB8C0CC,false);
         setMarquee(expandedTitle);setMarquee(expandedArtist);
@@ -484,7 +491,7 @@ public class MainActivity extends Activity {
         songInfo.addView(songMeta,new LinearLayout.LayoutParams(0,-2,1));
         LinearLayout.LayoutParams favoriteLp=new LinearLayout.LayoutParams(dp(42),dp(46));favoriteLp.rightMargin=dp(8);songInfo.addView(createFavoriteAction(),favoriteLp);
         songInfo.addView(createMoreAction(),new LinearLayout.LayoutParams(dp(42),dp(46)));
-        expandedContent.addView(songInfo);
+        expandedSongInfo=songInfo;
         expandedSeek=createSeek();LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(30));seekLp.topMargin=dp(8);expandedContent.addView(expandedSeek,seekLp);
         LinearLayout details=new LinearLayout(this);details.setGravity(Gravity.CENTER_VERTICAL);
         expandedTime=label("0:00",10,TEXT,true);expandedFormat=label("— · — kHz · — bit · — ch",9,MUTED,true);expandedDuration=label("0:00",10,MUTED,true);
