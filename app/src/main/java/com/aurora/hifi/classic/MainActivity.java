@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
     private TextView miniHiResBadge, expandedHiResBadge;
     private boolean currentTrackHiRes=false;
     private FrameLayout usbExclusivePage;
-    private TextView usbWindowStatus, usbWindowDevice, usbWindowOutput, usbWindowError;
+    private TextView usbWindowStatus, usbWindowDevice, usbWindowOutput, usbWindowError, usbWindowToggle;
     private LinearLayout usbWindowDeviceList;
     private android.media.AudioManager.AudioDeviceCallback usbDeviceCallback;
     private String usbLastError="";
@@ -1362,7 +1362,7 @@ public class MainActivity extends Activity {
         TextView limits=label("要求：Android 8.0 或更高版本。当前输出为 PCM 16-bit；不等同于原始位深直通或 Bit-perfect。设备不支持对应格式时会明确失败，不会自动切回普通输出。",11,MUTED,false);limits.setLineSpacing(dp(4),1f);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(10);content.addView(limits,st);
         scroll.addView(content);column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(0,dp(10),0,0);
-        TextView enable=label(usbExclusiveEnabled?"关闭独占输出":"启用独占输出",14,TEXT,true);enable.setGravity(Gravity.CENTER);enable.setPadding(dp(18),dp(13),dp(18),dp(13));enable.setBackground(shape(PANEL2,dp(24),0x665F6B78,1));
+        usbWindowToggle=label(usbExclusiveEnabled?"关闭独占输出":"启用独占输出",14,TEXT,true);TextView enable=usbWindowToggle;enable.setGravity(Gravity.CENTER);enable.setPadding(dp(18),dp(13),dp(18),dp(13));enable.setBackground(shape(PANEL2,dp(24),0x665F6B78,1));
         actions.addView(enable,new LinearLayout.LayoutParams(-1,dp(52)));column.addView(actions);
         page.addView(column,new FrameLayout.LayoutParams(-1,-1));
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
@@ -1431,7 +1431,7 @@ public class MainActivity extends Activity {
 
     private void updateUsbExclusiveWindow(){
         if(usbExclusivePage==null||usbWindowStatus==null)return;
-        boolean active=usbPlayer!=null&&usbPlayer.isPlaying();
+        boolean active=usbPlayer!=null&&usbPlayer.isExclusiveOpen();
         boolean supported=UsbExclusiveAudio.isSupported();
         usbWindowStatus.setText(active?"EXCLUSIVE · 正在输出":(usbExclusiveEnabled?"已启用 · 等待独占流验证":"未启用"));
         usbWindowStatus.setTextColor(active?0xFF7DDEA2:TEXT);
@@ -1447,6 +1447,7 @@ public class MainActivity extends Activity {
         }else if(!supported)usbWindowOutput.setText("此设备系统版本不支持：需要 Android 8.0+");
         else usbWindowOutput.setText("未建立音频流 · 采样率/声道将在播放时协商并核验");
         usbWindowError.setText(usbLastError);
+        if(usbWindowToggle!=null)usbWindowToggle.setText(usbExclusiveEnabled?"关闭独占输出":"启用独占输出");
         if(usbWindowDeviceList!=null&&usbWindowDeviceList.getChildCount()>0){}
     }
 
@@ -2076,7 +2077,7 @@ public class MainActivity extends Activity {
                 public void onComplete(){handler.post(()->{
                     if(usbPlayer!=holder[0])return;
                     updateMediaSession(false);int next=playbackQueue.getNextIndex();
-                    if(next>=0)playTrack(next);else{prepared=false;usbPlayer=null;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
+                    if(next>=0)playTrack(next);else{prepared=false;usbPlayer=null;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);updateUsbExclusiveWindow();}
                 });}
                 public void onError(String message){handler.post(()->{if(usbPlayer!=holder[0])return;now.setText(message);usbLastError=message;release();updateUsbExclusiveWindow();});}
             });
@@ -2440,7 +2441,7 @@ public class MainActivity extends Activity {
         }catch(Throwable ignored){}
     }
 
-    private void toggle(){if(usbPlayer!=null){if(!prepared)return;if(usbPlayer.isPlaying()){usbPlayer.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{usbPlayer.resume();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(usbPlayer.isPlaying());return;}if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{player.start();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(player.isPlaying());}
+    private void toggle(){if(usbPlayer!=null){if(!prepared)return;if(usbPlayer.isPlaying()){usbPlayer.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{usbPlayer.resume();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(usbPlayer.isPlaying());updateUsbExclusiveWindow();return;}if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{player.start();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(player.isPlaying());}
     private void previousTrack(){int previous=playbackQueue.getPreviousIndex();if(previous>=0)playTrack(previous);}
     private void nextTrack(){int next=playbackQueue.getNextIndex();if(next>=0)playTrack(next);}
     private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&(player!=null||usbPlayer!=null))try{int d=usbPlayer!=null?(int)usbPlayer.getDuration():player.getDuration(),p=usbPlayer!=null?(int)usbPlayer.getPosition():player.getCurrentPosition();if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}if(mediaSession!=null&&mediaSession.isActive())updateMediaSession(usbPlayer!=null?usbPlayer.isPlaying():player.isPlaying());}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
@@ -2454,5 +2455,6 @@ public class MainActivity extends Activity {
         if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}
         setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);
     }
-    @Override protected void onDestroy(){handler.removeCallbacks(ticker);release();clearMediaSession();super.onDestroy();}
+    @Override public void onBackPressed(){if(usbExclusivePage!=null){closeUsbExclusiveWindow();return;}if(settingsOpen){closeSettingsPage();return;}super.onBackPressed();}
+    @Override protected void onDestroy(){handler.removeCallbacks(ticker);closeUsbExclusiveWindow();release();clearMediaSession();super.onDestroy();}
 }
