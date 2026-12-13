@@ -1258,7 +1258,7 @@ public class MainActivity extends Activity {
                 getPreferences(0).edit().putInt("glass_strength",72).putInt("settings_glass_strength",72).apply();applyGlassSettings();
             });
         });
-        dialog.show();
+        dialog.show();styleSettingsDialog(dialog);
     }
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(4),dp(13),dp(4),dp(13));
@@ -1270,10 +1270,10 @@ public class MainActivity extends Activity {
     private void showFolderSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),dp(8));TextView note=label("可连续添加多个音乐目录；点击目录即可移除。",11,MUTED,false);note.setPadding(0,0,0,dp(10));box.addView(note);
         for(int n=0;n<selectedTrees.size();n++){final int at=n;TextView item=label("▣  "+selectedTrees.get(n).getLastPathSegment()+"     ×",13,TEXT,false);item.setPadding(dp(8),dp(11),dp(8),dp(11));item.setOnClickListener(v->{selectedTrees.remove(at);saveMusicFolders();scan();});box.addView(item);}
-        new android.app.AlertDialog.Builder(this).setTitle("音乐目录").setView(box).setPositiveButton("＋ 添加文件夹",(d,w)->chooseMusicFolder()).setNegativeButton("关闭",null).setNeutralButton("清空目录",(d,w)->{selectedTrees.clear();saveMusicFolders();scan();}).show();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("音乐目录").setView(box).setPositiveButton("＋ 添加文件夹",(d,w)->chooseMusicFolder()).setNegativeButton("关闭",null).setNeutralButton("清空目录",(d,w)->{selectedTrees.clear();saveMusicFolders();scan();}).create();dialog.show();styleSettingsDialog(dialog);
     }
     private void saveMusicFolders(){StringBuilder value=new StringBuilder();for(Uri u:selectedTrees){if(value.length()>0)value.append((char)10);value.append(u.toString());}getPreferences(0).edit().putString("music_trees",value.toString()).apply();}
-    private void showLanguageSettings(){final String[] a={"简体中文","English"};new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).show();}
+    private void showLanguageSettings(){final String[] a={"简体中文","English"};android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).create();dialog.show();styleSettingsDialog(dialog);}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
     private void applyMiniLayoutSettings(){
         if(miniPlayerBar!=null){miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));miniPlayerBar.setMinimumHeight(dp(miniBarHeightDp));int vertical=Math.max(2,(miniBarHeightDp-miniCoverSizeDp)/2);miniPlayerBar.setPadding(dp(9),dp(vertical),dp(8),dp(vertical));}
@@ -1348,7 +1348,7 @@ public class MainActivity extends Activity {
                 applyImmersiveLayoutSettings();
             });
         });
-        dialog.show();
+        dialog.show();styleSettingsDialog(dialog);
     }
     private void showMiniLayoutSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(8),dp(22),dp(8));
@@ -1397,9 +1397,39 @@ public class MainActivity extends Activity {
                 applyMiniLayoutSettings();
             });
         });
-        dialog.show();
+        dialog.show();styleSettingsDialog(dialog);
     }
-    private void showBlurSettings(){final SeekBar b=new SeekBar(this);b.setMax(28);b.setProgress(blurAmount);LinearLayout box=new LinearLayout(this);box.setPadding(dp(22),dp(12),dp(22),dp(4));box.addView(b);new android.app.AlertDialog.Builder(this).setTitle("背景模糊强度").setView(box).setPositiveButton("应用",(d,w)->{blurAmount=b.getProgress();getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).setNegativeButton("取消",null).setNeutralButton("恢复默认", (d,w)->{blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).show();}
+    private void showBlurSettings(){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(18),dp(22),dp(12));
+        TextView value=label("模糊强度  ·  "+blurAmount+" / 28",14,TEXT,true);
+        SeekBar b=new SeekBar(this);b.setMax(28);b.setProgress(blurAmount);
+        b.setMinimumHeight(dp(58));b.setPadding(dp(2),dp(16),dp(2),dp(16));b.setScaleY(1.35f);
+        TextView hint=label("数值越大，背景越柔和。",11,MUTED,false);hint.setPadding(0,dp(8),0,0);
+        b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}public void onProgressChanged(SeekBar s,int p,boolean from){value.setText("模糊强度  ·  "+p+" / 28");}});
+        box.addView(value);box.addView(b,new LinearLayout.LayoutParams(-1,dp(70)));box.addView(hint);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("背景图片模糊").setView(box)
+            .setPositiveButton("应用",(d,w)->{blurAmount=b.getProgress();getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();})
+            .setNegativeButton("取消",null).setNeutralButton("恢复默认",(d,w)->{blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).create();
+        dialog.show();styleSettingsDialog(dialog);
+    }
+    private void styleSettingsDialog(android.app.AlertDialog dialog){
+        if(dialog==null)return;
+        android.view.Window window=dialog.getWindow();
+        if(window!=null){
+            android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
+            surface.setColor(0xF21B2433);surface.setCornerRadius(dp(26));
+            surface.setStroke(dp(1),0x334D607A);
+            window.setBackgroundDrawable(surface);
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            android.view.WindowManager.LayoutParams attrs=window.getAttributes();attrs.dimAmount=0.58f;window.setAttributes(attrs);
+            window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(36),dp(460)),-2);
+        }
+        int white=Color.WHITE;
+        int[] buttons={android.content.DialogInterface.BUTTON_POSITIVE,android.content.DialogInterface.BUTTON_NEGATIVE,android.content.DialogInterface.BUTTON_NEUTRAL};
+        for(int which:buttons){android.widget.Button button=dialog.getButton(which);if(button!=null){button.setTextColor(white);button.setAllCaps(false);button.setMinHeight(dp(48));}}
+        int titleId=getResources().getIdentifier("alertTitle","id","android");
+        TextView title=dialog.findViewById(titleId);if(title!=null){title.setTextColor(white);title.setTextSize(19);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);title.setPadding(dp(22),dp(16),dp(22),dp(4));}
+    }
     private InputStream openBackgroundStream(Uri uri)throws IOException{
         if("file".equalsIgnoreCase(uri.getScheme()))return new java.io.FileInputStream(new java.io.File(uri.getPath()));
         return getContentResolver().openInputStream(uri);
