@@ -113,6 +113,9 @@ public class MainActivity extends Activity {
     private LinearLayout usbWindowDeviceList;
     private android.media.AudioDeviceCallback usbDeviceCallback;
     private String usbLastError="";
+    private android.content.BroadcastReceiver usbPermissionReceiver;
+    private int usbPendingAudioDeviceId=-1;
+    private static final String ACTION_USB_PERMISSION="com.aurora.hifi.classic.USB_PERMISSION";
     private static final class AudioInfo { final String display; final boolean hiRes; AudioInfo(String d,boolean h){display=d;hiRes=h;} }
     // The cover itself fades through alpha, revealing the artwork-derived backdrop beneath it.
     private final class ArtworkFadeImageView extends ImageView {
@@ -1410,6 +1413,100 @@ public class MainActivity extends Activity {
         refreshUsbExclusiveWindow();
     }
 
+    private void registerUsbPermissionReceiver(){
+        if(usbPermissionReceiver!=null)return;
+        usbPermissionReceiver=new android.content.BroadcastReceiver(){
+            @Override public void onReceive(android.content.Context context,Intent intent){
+                if(intent==null||!ACTION_USB_PERMISSION.equals(intent.getAction()))return;
+                android.hardware.usb.UsbDevice device=intent.getParcelableExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE);
+                boolean granted=intent.getBooleanExtra(android.hardware.usb.UsbManager.EXTRA_PERMISSION_GRANTED,false);
+                if(granted&&usbPendingAudioDeviceId>=0){
+                    usbDeviceId=usbPendingAudioDeviceId;
+                    getPreferences(0).edit().putInt("usb_exclusive_device",usbDeviceId).apply();
+                    usbLastError="";
+                    Toast.makeText(MainActivity.this,"USB 设备授权成功："+usbUsbDeviceName(device),Toast.LENGTH_SHORT).show();
+                    if(usbExclusiveEnabled&&index>=0&&index<playbackQueue.size())playTrack(index);
+                }else{
+                    usbLastError="未获得 USB 设备授权。请在系统弹窗中允许访问设备后重试。";
+                    Toast.makeText(MainActivity.this,"USB 设备授权未通过",Toast.LENGTH_SHORT).show();
+                }
+                usbPendingAudioDeviceId=-1;
+                refreshUsbExclusiveWindow();
+            }
+        };
+        IntentFilter filter=new IntentFilter(ACTION_USB_PERMISSION);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(usbPermissionReceiver,filter,android.content.Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(usbPermissionReceiver,filter);
+    }
+
+    private String usbUsbDeviceName(android.hardware.usb.UsbDevice device){
+        if(device==null)return "USB DAC";
+        String name=null;
+        if(Build.VERSION.SDK_INT>=21)name=device.getProductName();
+        if(name==null||name.trim().isEmpty())name="USB "+device.getVendorId()+":"+device.getProductId();
+        return name;
+    }
+
+    private void requestUsbPermissionForAudioDevice(UsbExclusiveAudio.Device audioDevice){
+        android.hardware.usb.UsbManager manager=(android.hardware.usb.UsbManager)getSystemService(USB_SERVICE);
+        if(manager==null){usbLastError="系统 USB 管理服务不可用";updateUsbExclusiveWindow();return;}
+        ArrayList<android.hardware.usb.UsbDevice> candidates=new ArrayList<>();
+        java.util.HashMap<String,android.hardware.usb.UsbDevice> all=manager.getDeviceList();
+        for(android.hardware.usb.UsbDevice device:all.values()){
+            boolean audio=false;
+            for(int i=0;i<device.getInterfaceCount();i++){
+                if(device.getInterface(i).getInterfaceClass()==android.hardware.usb.UsbConstants.USB_CLASS_AUDIO){audio=true;break;}
+            }
+            if(audio)candidates.add(device);
+        }
+        if(candidates.isEmpty()){
+            usbLastError="系统音频路由已发现设备，但 USB Host 未枚举到 USB Audio 设备。请重新插拔 DAC 后刷新。";
+            updateUsbExclusiveWindow();return;
+        }
+        android.hardware.usb.UsbDevice chosen=null;
+        String audioName=audioDevice.name==null?"":audioDevice.name.toLowerCase(java.util.Locale.ROOT);
+        for(android.hardware.usb.UsbDevice device:candidates){
+            String product=usbUsbDeviceName(device).toLowerCase(java.util.Locale.ROOT);
+            if(!audioName.isEmpty()&&(audioName.contains(product)||product.contains(audioName))){chosen=device;break;}
+        }
+        if(chosen==null&&candidates.size()==1)chosen=candidates.get(0);
+        if(chosen!=null){requestUsbHostPermission(manager,chosen,audioDevice.id);return;}
+        String[] labels=new String[candidates.size()];
+        for(int i=0;i<candidates.size();i++){
+            android.hardware.usb.UsbDevice d=candidates.get(i);
+            labels[i]=usbUsbDeviceName(d)+"  ("+d.getVendorId()+":"+d.getProductId()+")";
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("选择要授权的 USB DAC")
+            .setItems(labels,(dialog,which)->requestUsbHostPermission(manager,candidates.get(which),audioDevice.id))
+            .setNegativeButton("取消",null).show();
+    }
+
+    private void requestUsbHostPermission(android.hardware.usb.UsbManager manager,android.hardware.usb.UsbDevice device,int audioDeviceId){
+        if(manager.hasPermission(device)){
+            usbDeviceId=audioDeviceId;
+            getPreferences(0).edit().putInt("usb_exclusive_device",usbDeviceId).apply();
+            usbLastError="";
+            Toast.makeText(this,"USB 设备已授权："+usbUsbDeviceName(device),Toast.LENGTH_SHORT).show();
+            refreshUsbExclusiveWindow();
+            return;
+        }
+        try{
+            registerUsbPermissionReceiver();
+            usbPendingAudioDeviceId=audioDeviceId;
+            Intent permissionIntent=new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName());
+            int flags=PendingIntent.FLAG_UPDATE_CURRENT;
+            if(Build.VERSION.SDK_INT>=31)flags|=PendingIntent.FLAG_MUTABLE;
+            PendingIntent pending=PendingIntent.getBroadcast(this,7302,permissionIntent,flags);
+            manager.requestPermission(device,pending);
+            usbLastError="等待 Android 系统 USB 授权弹窗…";
+            updateUsbExclusiveWindow();
+        }catch(Exception e){
+            usbPendingAudioDeviceId=-1;
+            usbLastError="无法请求 USB 授权："+e.getMessage();
+            updateUsbExclusiveWindow();
+        }
+    }
+
     private void refreshUsbExclusiveWindow(){
         if(usbExclusivePage==null)return;
         usbWindowDeviceList.removeAllViews();
@@ -1424,12 +1521,7 @@ public class MainActivity extends Activity {
             names.addView(label("设备 ID "+d.id+(d.id==usbDeviceId?" · 当前选择":""),10,MUTED,false));
             row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
             TextView choose=label(d.id==usbDeviceId?"已选择":"选择",11,TEXT,true);choose.setGravity(Gravity.CENTER);row.addView(choose,new LinearLayout.LayoutParams(dp(58),dp(34)));
-            row.setOnClickListener(v->{
-                usbDeviceId=d.id;usbLastError="";
-                getPreferences(0).edit().putInt("usb_exclusive_device",usbDeviceId).apply();
-                if(usbExclusiveEnabled&&index>=0&&index<playbackQueue.size())playTrack(index);
-                refreshUsbExclusiveWindow();
-            });
+            row.setOnClickListener(v->requestUsbPermissionForAudioDevice(d));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);usbWindowDeviceList.addView(row,lp);
         }
         if(devices.isEmpty()){
@@ -1470,6 +1562,8 @@ public class MainActivity extends Activity {
             try{((android.media.AudioManager)getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(usbDeviceCallback);}catch(Exception ignored){}
             usbDeviceCallback=null;
         }
+        if(usbPermissionReceiver!=null){try{unregisterReceiver(usbPermissionReceiver);}catch(Exception ignored){}usbPermissionReceiver=null;}
+        usbPendingAudioDeviceId=-1;
         closing.animate().alpha(0f).translationY(dp(8)).setDuration(170).withEndAction(()->{if(root!=null)root.removeView(closing);}).start();
     }
 
