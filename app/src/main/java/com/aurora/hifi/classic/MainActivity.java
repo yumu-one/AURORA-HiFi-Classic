@@ -1330,7 +1330,7 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("选择 USB 独占输出设备").setItems(labels.toArray(new String[0]),(dialog,which)->{
             if(which==0){usbExclusiveEnabled=false;usbDeviceId=-1;getPreferences(0).edit().putBoolean("usb_exclusive_enabled",false).putInt("usb_exclusive_device",-1).apply();Toast.makeText(this,"已关闭 USB 独占输出",Toast.LENGTH_SHORT).show();}
             else{UsbExclusiveAudio.Device d=devices.get(which-1);usbDeviceId=d.id;usbExclusiveEnabled=true;getPreferences(0).edit().putBoolean("usb_exclusive_enabled",true).putInt("usb_exclusive_device",usbDeviceId).apply();Toast.makeText(this,"已选择 "+d.name+"。下次播放时尝试真正的 Exclusive 模式。",Toast.LENGTH_LONG).show();}
-            if(settingsOpen)showSettings();
+            if(settingsOpen){closeSettingsPage();handler.postDelayed(this::showSettings,260);}
         }).setNegativeButton("取消",null).show();
         if(devices.isEmpty())Toast.makeText(this,"未检测到 USB DAC / USB 耳机输出设备",Toast.LENGTH_LONG).show();
     }
