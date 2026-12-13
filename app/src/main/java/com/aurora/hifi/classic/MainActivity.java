@@ -2,6 +2,10 @@ package com.aurora.hifi.classic;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ContentUris;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -9,6 +13,10 @@ import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.media.MediaMetadata;
+import android.graphics.drawable.BitmapDrawable;
 import android.media.PlaybackParams;
 import android.media.audiofx.Equalizer;
 import android.media.MediaMetadataRetriever;
@@ -72,6 +80,9 @@ public class MainActivity extends Activity {
     private View glassSource, glassSearch, glassNav;
     private ListView list;
     private MediaPlayer player;
+    private MediaSession mediaSession;
+    private static final String MEDIA_CHANNEL_ID="aurora_playback";
+    private static final int MEDIA_NOTIFICATION_ID=7301;
     private Equalizer equalizer;
     private final Map<Short,android.animation.ValueAnimator> eqBandAnimators=new HashMap<Short,android.animation.ValueAnimator>();
     private android.animation.ValueAnimator speedAnimator;
@@ -203,6 +214,7 @@ public class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
         prefer120HzDisplayMode();
         buildUi();
+        initializeMediaSession();
         adapter=new TrackAdapter(this,new ArrayList<Track>());
         list.setAdapter(adapter);
         list.setOnItemClickListener((a,v,p,id)->startLibraryQueue(tracks.indexOf(adapter.getItemTrack(p))));
@@ -1882,6 +1894,7 @@ public class MainActivity extends Activity {
                     prepared=true;
                     setPlaybackIcon(play,true);
                     if(expandedPlay!=null)setPlaybackIcon(expandedPlay,true);
+                    updateMediaSession(true);
                 }catch(RuntimeException e){
                     now.setText("播放启动失败，请尝试其他音频文件");
                     release();
@@ -1889,6 +1902,7 @@ public class MainActivity extends Activity {
             });
             candidate.setOnCompletionListener(mp->{
                 if(player!=mp)return;
+                updateMediaSession(false);
                 int next=playbackQueue.getNextIndex();
                 if(next>=0)playTrack(next);
                 else{setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
@@ -2113,10 +2127,95 @@ public class MainActivity extends Activity {
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
-    private void toggle(){if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{player.start();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}}
+
+    private void initializeMediaSession(){
+        if(Build.VERSION.SDK_INT<21)return;
+        try{
+            if(Build.VERSION.SDK_INT>=26){
+                NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+                if(manager.getNotificationChannel(MEDIA_CHANNEL_ID)==null){
+                    NotificationChannel channel=new NotificationChannel(MEDIA_CHANNEL_ID,"音乐播放",NotificationManager.IMPORTANCE_LOW);
+                    channel.setDescription("AURORA 正在播放的音乐控制");
+                    channel.setShowBadge(false);
+                    manager.createNotificationChannel(channel);
+                }
+            }
+            mediaSession=new MediaSession(this,"AURORA Hi-Fi");
+            mediaSession.setCallback(new MediaSession.Callback(){
+                @Override public void onPlay(){if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);}else if(prepared&&!player.isPlaying())toggle();}
+                @Override public void onPause(){if(prepared&&player!=null&&player.isPlaying())toggle();}
+                @Override public void onSkipToNext(){nextTrack();}
+                @Override public void onSkipToPrevious(){previousTrack();}
+                @Override public void onSeekTo(long position){if(prepared&&player!=null){player.seekTo((int)Math.max(0,Math.min(player.getDuration(),position)));updateMediaSession(player.isPlaying());}}
+            });
+            mediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        }catch(Throwable ignored){mediaSession=null;}
+    }
+    private Bitmap mediaArtwork(){
+        try{
+            if(cover==null||cover.getDrawable()==null)return null;
+            android.graphics.drawable.Drawable drawable=cover.getDrawable();
+            if(drawable instanceof BitmapDrawable){
+                Bitmap bitmap=((BitmapDrawable)drawable).getBitmap();
+                if(bitmap!=null&&!bitmap.isRecycled())return bitmap;
+            }
+            int w=Math.max(1,drawable.getIntrinsicWidth()),h=Math.max(1,drawable.getIntrinsicHeight());
+            w=Math.min(512,w);h=Math.min(512,h);
+            Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(bitmap);drawable.setBounds(0,0,w,h);drawable.draw(canvas);
+            return bitmap;
+        }catch(Throwable ignored){return null;}
+    }
+    private void updateMediaSession(boolean playing){
+        if(mediaSession==null||Build.VERSION.SDK_INT<21)return;
+        try{
+            Track track=playbackQueue.getCurrentTrack();
+            if(track==null)return;
+            MediaMetadata.Builder metadata=new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE,track.title==null?"未知曲目":track.title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST,track.artist==null?"未知艺术家":track.artist)
+                .putString(MediaMetadata.METADATA_KEY_ALBUM,track.album==null?"":track.album);
+            if(prepared&&player!=null)metadata.putLong(MediaMetadata.METADATA_KEY_DURATION,player.getDuration());
+            Bitmap art=mediaArtwork();if(art!=null)metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,art);
+            mediaSession.setMetadata(metadata.build());
+            long actions=PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|
+                PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO;
+            int state=playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING);
+            long position=prepared&&player!=null?player.getCurrentPosition():0L;
+            float speed=playing?playbackSpeed:0f;
+            mediaSession.setPlaybackState(new PlaybackState.Builder().setActions(actions)
+                .setState(state,position,speed,SystemClock.elapsedRealtime()).build());
+            mediaSession.setActive(true);
+            Notification.Builder builder=Build.VERSION.SDK_INT>=26
+                ?new Notification.Builder(this,MEDIA_CHANNEL_ID):new Notification.Builder(this);
+            builder.setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(track.title==null?"未知曲目":track.title)
+                .setContentText(track.artist==null?"未知艺术家":track.artist)
+                .setCategory(Notification.CATEGORY_TRANSPORT).setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setShowWhen(false).setOngoing(playing)
+                .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),
+                    PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0)))
+                .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous,"上一首",null).build())
+                .addAction(new Notification.Action.Builder(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"暂停":"播放",null).build())
+                .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next,"下一首",null).build());
+            if(Build.VERSION.SDK_INT>=21)builder.setStyle(new Notification.MediaStyle()
+                .setMediaSession(mediaSession.getSessionToken()).setShowActionsInCompactView(0,1,2));
+            if(art!=null)builder.setLargeIcon(art);
+            Notification notification=builder.build();
+            ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(MEDIA_NOTIFICATION_ID,notification);
+        }catch(Throwable ignored){}
+    }
+    private void clearMediaSession(){
+        try{
+            if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
+            ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(MEDIA_NOTIFICATION_ID);
+        }catch(Throwable ignored){}
+    }
+
+    private void toggle(){if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{player.start();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(player.isPlaying());}
     private void previousTrack(){int previous=playbackQueue.getPreviousIndex();if(previous>=0)playTrack(previous);}
     private void nextTrack(){int next=playbackQueue.getNextIndex();if(next>=0)playTrack(next);}
-    private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&player!=null)try{int d=player.getDuration(),p=player.getCurrentPosition();if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
+    private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&player!=null)try{int d=player.getDuration(),p=player.getCurrentPosition();if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}if(mediaSession!=null&&mediaSession.isActive())updateMediaSession(player.isPlaying());}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
     private void release(){
         prepared=false;
         if(speedAnimator!=null){speedAnimator.cancel();speedAnimator=null;}
@@ -2126,5 +2225,5 @@ public class MainActivity extends Activity {
         if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}
         setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);
     }
-    @Override protected void onDestroy(){handler.removeCallbacks(ticker);release();super.onDestroy();}
+    @Override protected void onDestroy(){handler.removeCallbacks(ticker);release();clearMediaSession();super.onDestroy();}
 }
