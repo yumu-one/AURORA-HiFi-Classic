@@ -660,7 +660,6 @@ public class MainActivity extends Activity {
         TextView back=label("‹",28,TEXT,false);back.setGravity(Gravity.CENTER);back.setOnClickListener(v->showPlayerMode());
         top.addView(back,new LinearLayout.LayoutParams(dp(30),dp(48)));
         FrameLayout.LayoutParams topLp=new FrameLayout.LayoutParams(-1,dp(88),Gravity.TOP);
-        lyricLayer.addView(top,topLp);
 
         LyricFadeFrameLayout fadeViewport=new LyricFadeFrameLayout();
         ScrollView lyricsViewport=new ScrollView(this);lyricScroll=lyricsViewport;
@@ -679,6 +678,9 @@ public class MainActivity extends Activity {
         // while every preceding and following line remains available to scroll.
         FrameLayout.LayoutParams viewportLp=new FrameLayout.LayoutParams(-1,-1);
         lyricLayer.addView(fadeViewport,viewportLp);
+        // Keep song metadata as a dedicated overlay above the scrolling/fading lyric canvas.
+        lyricLayer.addView(top,topLp);
+        top.bringToFront();
         expandedPage.addView(lyricLayer,new FrameLayout.LayoutParams(-1,-1));
         if(expandedFooter!=null)expandedFooter.bringToFront();
         expandedLyricHint=null;
