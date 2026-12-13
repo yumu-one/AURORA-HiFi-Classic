@@ -80,6 +80,9 @@ public class MainActivity extends Activity {
     private View glassSource, glassSearch, glassNav;
     private ListView list;
     private MediaPlayer player;
+    private UsbExclusivePlayer usbPlayer;
+    private int usbDeviceId=-1;
+    private boolean usbExclusiveEnabled=false;
     private MediaSession mediaSession;
     private android.content.BroadcastReceiver mediaActionReceiver;
     private long lastMediaNotificationUpdate=0L;
@@ -1293,6 +1296,9 @@ public class MainActivity extends Activity {
         addSettingRow(panel,"封面提取颜色皮肤",getArtworkSkinSummary(),()->showArtworkSkinSettings());
         addSettingRow(panel,"播放速度",String.format(Locale.ROOT,"%.1fx",playbackSpeed)+" · 0.1x–5.0x",()->showPlaybackSpeedSettings());
         addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());
+        usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
+        usbDeviceId=getPreferences(0).getInt("usb_exclusive_device",-1);
+        addSettingRow(panel,"USB DAC 独占输出",usbExclusiveEnabled?"已启用 · 设备 ID "+usbDeviceId:"关闭",()->showUsbExclusiveSettings());
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
@@ -1314,6 +1320,21 @@ public class MainActivity extends Activity {
         settingsPage=page;glassSettingsPanel=panel;page.post(this::refreshGlassBackdrops);
     }
     private View settingsPage;
+
+    private void showUsbExclusiveSettings(){
+        if(Build.VERSION.SDK_INT<26){new android.app.AlertDialog.Builder(this).setMessage("USB 独占输出需要 Android 8.0 或更高版本。").setPositiveButton("确定",null).show();return;}
+        android.media.AudioManager am=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+        java.util.List<UsbExclusiveAudio.Device> devices=UsbExclusiveAudio.findUsbOutputs(am);
+        java.util.List<String> labels=new ArrayList<>();labels.add("关闭 USB 独占输出");
+        for(UsbExclusiveAudio.Device d:devices)labels.add(d.name+" · ID "+d.id);
+        new android.app.AlertDialog.Builder(this).setTitle("选择 USB 独占输出设备").setItems(labels.toArray(new String[0]),(dialog,which)->{
+            if(which==0){usbExclusiveEnabled=false;usbDeviceId=-1;getPreferences(0).edit().putBoolean("usb_exclusive_enabled",false).putInt("usb_exclusive_device",-1).apply();Toast.makeText(this,"已关闭 USB 独占输出",Toast.LENGTH_SHORT).show();}
+            else{UsbExclusiveAudio.Device d=devices.get(which-1);usbDeviceId=d.id;usbExclusiveEnabled=true;getPreferences(0).edit().putBoolean("usb_exclusive_enabled",true).putInt("usb_exclusive_device",usbDeviceId).apply();Toast.makeText(this,"已选择 "+d.name+"。下次播放时尝试真正的 Exclusive 模式。",Toast.LENGTH_LONG).show();}
+            if(settingsOpen)showSettings();
+        }).setNegativeButton("取消",null).show();
+        if(devices.isEmpty())Toast.makeText(this,"未检测到 USB DAC / USB 耳机输出设备",Toast.LENGTH_LONG).show();
+    }
+
     private void closeSettingsPage(){
         if(!settingsOpen||settingsPage==null)return;
         View closing=settingsPage;
