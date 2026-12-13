@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
     private FrameLayout usbExclusivePage;
     private TextView usbWindowStatus, usbWindowDevice, usbWindowOutput, usbWindowError, usbWindowToggle, usbWindowTrack, usbWindowPlay;
     private LinearLayout usbWindowDeviceList;
-    private android.media.AudioManager.AudioDeviceCallback usbDeviceCallback;
+    private android.media.AudioDeviceCallback usbDeviceCallback;
     private String usbLastError="";
     private static final class AudioInfo { final String display; final boolean hiRes; AudioInfo(String d,boolean h){display=d;hiRes=h;} }
     // The cover itself fades through alpha, revealing the artwork-derived backdrop beneath it.
@@ -2467,6 +2467,5 @@ public class MainActivity extends Activity {
         if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}
         setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);
     }
-    @Override public void onBackPressed(){if(usbExclusivePage!=null){closeUsbExclusiveWindow();return;}if(settingsOpen){closeSettingsPage();return;}super.onBackPressed();}
     @Override protected void onDestroy(){handler.removeCallbacks(ticker);closeUsbExclusiveWindow();release();clearMediaSession();super.onDestroy();}
 }
