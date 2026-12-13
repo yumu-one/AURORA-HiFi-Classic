@@ -81,6 +81,11 @@ public class MainActivity extends Activity {
     private ListView list;
     private MediaPlayer player;
     private MediaSession mediaSession;
+    private android.content.BroadcastReceiver mediaActionReceiver;
+    private long lastMediaNotificationUpdate=0L;
+    private static final String ACTION_MEDIA_PREVIOUS="com.aurora.hifi.classic.MEDIA_PREVIOUS";
+    private static final String ACTION_MEDIA_TOGGLE="com.aurora.hifi.classic.MEDIA_TOGGLE";
+    private static final String ACTION_MEDIA_NEXT="com.aurora.hifi.classic.MEDIA_NEXT";
     private static final String MEDIA_CHANNEL_ID="aurora_playback";
     private static final int MEDIA_NOTIFICATION_ID=7301;
     private Equalizer equalizer;
@@ -2141,6 +2146,18 @@ public class MainActivity extends Activity {
                 }
             }
             mediaSession=new MediaSession(this,"AURORA Hi-Fi");
+            android.content.IntentFilter filter=new android.content.IntentFilter();
+            filter.addAction(ACTION_MEDIA_PREVIOUS);filter.addAction(ACTION_MEDIA_TOGGLE);filter.addAction(ACTION_MEDIA_NEXT);
+            mediaActionReceiver=new android.content.BroadcastReceiver(){
+                @Override public void onReceive(android.content.Context context,Intent intent){
+                    String action=intent.getAction();
+                    if(ACTION_MEDIA_PREVIOUS.equals(action))previousTrack();
+                    else if(ACTION_MEDIA_NEXT.equals(action))nextTrack();
+                    else if(ACTION_MEDIA_TOGGLE.equals(action))toggle();
+                }
+            };
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(mediaActionReceiver,filter,android.content.Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(mediaActionReceiver,filter);
             mediaSession.setCallback(new MediaSession.Callback(){
                 @Override public void onPlay(){if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);}else if(prepared&&!player.isPlaying())toggle();}
                 @Override public void onPause(){if(prepared&&player!=null&&player.isPlaying())toggle();}
@@ -2150,6 +2167,11 @@ public class MainActivity extends Activity {
             });
             mediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         }catch(Throwable ignored){mediaSession=null;}
+    }
+    private PendingIntent mediaActionIntent(String action,int requestCode){
+        Intent intent=new Intent(action).setPackage(getPackageName());
+        return PendingIntent.getBroadcast(this,requestCode,intent,PendingIntent.FLAG_UPDATE_CURRENT|
+            (Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
     }
     private Bitmap mediaArtwork(){
         try{
@@ -2168,6 +2190,14 @@ public class MainActivity extends Activity {
     }
     private void updateMediaSession(boolean playing){
         if(mediaSession==null||Build.VERSION.SDK_INT<21)return;
+        long nowMs=SystemClock.elapsedRealtime();
+        if(nowMs-lastMediaNotificationUpdate<900L){
+            try{long p=prepared&&player!=null?player.getCurrentPosition():0L;mediaSession.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO)
+                .setState(playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING),p,playing?playbackSpeed:0f,nowMs).build());}catch(Throwable ignored){}
+            return;
+        }
+        lastMediaNotificationUpdate=nowMs;
         try{
             Track track=playbackQueue.getCurrentTrack();
             if(track==null)return;
@@ -2195,9 +2225,9 @@ public class MainActivity extends Activity {
                 .setShowWhen(false).setOngoing(playing)
                 .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),
                     PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0)))
-                .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous,"上一首",null).build())
-                .addAction(new Notification.Action.Builder(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"暂停":"播放",null).build())
-                .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next,"下一首",null).build());
+                .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous,"上一首",mediaActionIntent(ACTION_MEDIA_PREVIOUS,1)).build())
+                .addAction(new Notification.Action.Builder(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"暂停":"播放",mediaActionIntent(ACTION_MEDIA_TOGGLE,2)).build())
+                .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next,"下一首",mediaActionIntent(ACTION_MEDIA_NEXT,3)).build());
             if(Build.VERSION.SDK_INT>=21)builder.setStyle(new Notification.MediaStyle()
                 .setMediaSession(mediaSession.getSessionToken()).setShowActionsInCompactView(0,1,2));
             if(art!=null)builder.setLargeIcon(art);
@@ -2207,6 +2237,7 @@ public class MainActivity extends Activity {
     }
     private void clearMediaSession(){
         try{
+            if(mediaActionReceiver!=null){unregisterReceiver(mediaActionReceiver);mediaActionReceiver=null;}
             if(mediaSession!=null){mediaSession.setActive(false);mediaSession.release();mediaSession=null;}
             ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(MEDIA_NOTIFICATION_ID);
         }catch(Throwable ignored){}
