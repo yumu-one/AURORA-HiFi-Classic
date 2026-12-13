@@ -54,6 +54,7 @@ public final class UsbExclusivePlayer {
     public long getDuration(){return durationMs;}
     public long getPosition(){return positionMs;}
     public boolean isPlaying(){return running&&!paused&&opened;}
+    public boolean isExclusiveOpen(){return running&&opened;}
     public void stop() {
         running=false;
         synchronized(this){notifyAll();}
