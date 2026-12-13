@@ -126,6 +126,7 @@ public final class UsbExclusivePlayer {
                         int encoding=Build.VERSION.SDK_INT>=24&&codec.getOutputFormat().containsKey(MediaFormat.KEY_PCM_ENCODING)
                                 ?codec.getOutputFormat().getInteger(MediaFormat.KEY_PCM_ENCODING):2;
                         byte[] bytes;
+                        if(encoding!=2&&encoding!=4)throw new IllegalStateException("USB 独占输出暂不支持此 PCM 位深（"+encoding+"）");
                         if(encoding==4){
                             int samples=info.size/4;
                             bytes=new byte[samples*2];
@@ -155,6 +156,7 @@ public final class UsbExclusivePlayer {
                     if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)outputDone=true;
                 }
             }
+            if(running&&opened){while(running&&UsbExclusiveAudio.pendingBytes()>0)SystemClock.sleep(8);}
             if(running){listener.onPosition(durationMs>0?durationMs:positionMs);listener.onComplete();}
         } catch(InterruptedException ignored) {
             Thread.currentThread().interrupt();
