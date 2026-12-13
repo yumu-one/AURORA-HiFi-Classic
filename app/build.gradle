@@ -17,7 +17,12 @@ android {
     }
     ndkVersion '25.2.9519653'
     externalNativeBuild {
-        cmake { path 'src/main/cpp/CMakeLists.txt' }
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            // AAudio is available from API 26. Keep app minSdk 24 for the legacy player,
+            // but compile the native AAudio library against API 26 stubs.
+            arguments '-DANDROID_PLATFORM=android-26'
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
