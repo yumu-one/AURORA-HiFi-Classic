@@ -114,6 +114,7 @@ Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeGetChannelCount(JNIEnv*, jc
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativePendingBytes(JNIEnv*, jclass) {
+    if (gError.load(std::memory_order_acquire) != 0) return -1000;
     if (!gStream) return 0;
     const uint64_t pending = gWrite.load(std::memory_order_acquire) - gRead.load(std::memory_order_acquire);
     return static_cast<jint>(std::min<uint64_t>(pending * 2, 0x7fffffff));
