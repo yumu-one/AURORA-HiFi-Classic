@@ -15,6 +15,10 @@ android {
     testOptions {
         unitTests.returnDefaultValues = true
     }
+    ndkVersion '25.2.9519653'
+    externalNativeBuild {
+        cmake { path 'src/main/cpp/CMakeLists.txt' }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
