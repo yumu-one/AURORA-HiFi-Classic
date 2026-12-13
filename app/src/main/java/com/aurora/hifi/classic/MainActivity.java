@@ -1951,7 +1951,7 @@ public class MainActivity extends Activity {
                 public void onComplete(){handler.post(()->{
                     if(usbPlayer!=holder[0])return;
                     updateMediaSession(false);int next=playbackQueue.getNextIndex();
-                    if(next>=0)playTrack(next);else{prepared=false;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
+                    if(next>=0)playTrack(next);else{prepared=false;usbPlayer=null;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
                 });}
                 public void onError(String message){handler.post(()->{if(usbPlayer!=holder[0])return;now.setText(message);release();});}
             });
