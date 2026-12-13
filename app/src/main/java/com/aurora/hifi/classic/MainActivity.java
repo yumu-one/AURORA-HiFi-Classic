@@ -179,6 +179,7 @@ public class MainActivity extends Activity {
         blurAmount=getPreferences(0).getInt("background_blur",16);
         lyricFontSize=getPreferences(0).getInt("lyric_font_size",15);
         currentLyricFontSize=getPreferences(0).getInt("current_lyric_font_size",21);
+        lyricBlurStrength=getPreferences(0).getInt("lyric_blur_strength",4);
         miniBarOffsetDp=getPreferences(0).getInt("mini_bar_offset",0);
         miniInfoOffsetDp=getPreferences(0).getInt("mini_info_offset",0);
         miniInfoTextSize=getPreferences(0).getInt("mini_info_size",13);
@@ -1052,7 +1053,7 @@ public class MainActivity extends Activity {
         blurSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar b){}
             public void onStopTrackingTouch(SeekBar b){}
-            public void onProgressChanged(SeekBar b,int p,boolean fromUser){lyricBlurStrength=p;blurLabel.setText("非当前歌词模糊 · "+p);if(fromUser&&expandedSubMode==1)updateLyricHighlight(currentLyric,false);}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){lyricBlurStrength=p;blurLabel.setText("非当前歌词模糊 · "+p);if(fromUser&&expandedSubMode==1){int active=currentLyric;currentLyric=-1;updateLyricHighlight(active,false);}}
         });
         currentSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar b){}
@@ -1085,6 +1086,7 @@ public class MainActivity extends Activity {
                 getPreferences(0).edit()
                     .putInt("lyric_font_size",lyricFontSize)
                     .putInt("current_lyric_font_size",currentLyricFontSize)
+                    .putInt("lyric_blur_strength",lyricBlurStrength)
                     .apply();
                 refreshLyricFontSizes();
                 dialog.dismiss();
@@ -1092,6 +1094,8 @@ public class MainActivity extends Activity {
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
                 lyricFontSize=15;
                 currentLyricFontSize=21;
+                lyricBlurStrength=4;
+                blurSeek.setProgress(4);
                 allSize.setProgress(5);
                 currentSize.setProgress(7);
                 allLabel.setText("其他歌词 · 15 sp");
