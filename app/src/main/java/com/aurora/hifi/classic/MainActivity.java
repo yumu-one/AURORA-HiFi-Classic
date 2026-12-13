@@ -1931,9 +1931,10 @@ public class MainActivity extends Activity {
 
         if(usbExclusiveEnabled){
             if(Build.VERSION.SDK_INT<26||usbDeviceId<0){now.setText("USB 独占设备未就绪，请在设置中重新选择设备");return;}
+            final UsbExclusivePlayer[] holder=new UsbExclusivePlayer[1];
             final UsbExclusivePlayer candidate=new UsbExclusivePlayer(this,Uri.parse(t.uri),usbDeviceId,new UsbExclusivePlayer.Listener(){
                 public void onReady(long duration,int rate,int ch,int device){handler.post(()->{
-                    if(usbPlayer!=candidate)return;
+                    if(usbPlayer!=holder[0])return;
                     prepared=true;setPlaybackIcon(play,true);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,true);
                     if(expandedDuration!=null)expandedDuration.setText(Track.formatTime((int)duration));
                     now.setText((t.title==null?"未知曲目":t.title)+" · USB 独占 "+rate+"Hz");
@@ -1941,7 +1942,7 @@ public class MainActivity extends Activity {
                 });}
                 public void onPosition(long pos){handler.post(()->{
                     if(usbPlayer!=candidate)return;
-                    time.setText(Track.formatTime((int)pos)+"  /  "+Track.formatTime((int)candidate.getDuration()));
+                    time.setText(Track.formatTime((int)pos)+"  /  "+Track.formatTime((int)holder[0].getDuration()));
                     expandedTime.setText(Track.formatTime((int)pos));
                     if(!seeking&&candidate.getDuration()>0){int v=(int)(pos*1000f/candidate.getDuration());seek.setProgress(v);expandedSeek.setProgress(v);}
                     int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=pos)a=i;else break;}
@@ -1954,7 +1955,7 @@ public class MainActivity extends Activity {
                 });}
                 public void onError(String message){handler.post(()->{if(usbPlayer!=candidate)return;now.setText(message);release();});}
             });
-            usbPlayer=candidate;candidate.start();return;
+            usbPlayer=candidate;holder[0]=candidate;candidate.start();return;
         }
         try{
             final MediaPlayer candidate=new MediaPlayer();
