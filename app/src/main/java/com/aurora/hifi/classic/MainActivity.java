@@ -262,12 +262,13 @@ public class MainActivity extends Activity {
         backgroundImage=new ImageView(this);backgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(backgroundImage,new FrameLayout.LayoutParams(-1,-1));
         View scrim=new View(this);scrim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:(isDarkTheme()?0xA8000000:0x22000000));root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(10),dp(18),dp(8));
+        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(20),dp(14),dp(20),dp(10));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);
-        TextView title=label(english?"Music":"音乐",28,TEXT,true);
-        TextView subtitle=label(english?"YOUR LOCAL LIBRARY":"本地音乐库",10,MUTED,true);
-        heading.addView(title);heading.addView(subtitle);
+        TextView eyebrow=label("A U R O R A   /   REFERENCE AUDIO",9,TEXT,true);eyebrow.setLetterSpacing(0.16f);eyebrow.setAlpha(0.72f);
+        TextView title=label(english?"Music":"音乐",30,TEXT,true);title.setLetterSpacing(-0.025f);
+        TextView subtitle=label(english?"YOUR LOCAL LIBRARY":"本地音乐库",10,TEXT,true);subtitle.setAlpha(0.68f);
+        heading.addView(eyebrow);LinearLayout.LayoutParams titleLp=new LinearLayout.LayoutParams(-1,-2);titleLp.topMargin=dp(3);heading.addView(title,titleLp);LinearLayout.LayoutParams subtitleLp=new LinearLayout.LayoutParams(-1,-2);subtitleLp.topMargin=dp(1);heading.addView(subtitle,subtitleLp);
         TextView settings=label("⚙",21,TEXT,false);settings.setGravity(Gravity.CENTER);settings.setBackground(shape(PANEL,dp(24),0x223F4852,1));
         header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));header.addView(settings,new LinearLayout.LayoutParams(dp(44),dp(44)));
         settings.setOnClickListener(v->showSettings());page.addView(header);
@@ -281,7 +282,7 @@ public class MainActivity extends Activity {
         LinearLayout searchWrap=new LinearLayout(this);searchWrap.setGravity(Gravity.CENTER_VERTICAL);
         search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(Color.WHITE);
         search.setHint(english?"Search songs, artists, albums":"搜索歌曲、歌手、专辑");search.setTextSize(14);
-        search.setPadding(dp(16),0,dp(16),0);glassSearch=search;search.setBackground(glassSurface(24));
+        search.setPadding(dp(17),0,dp(17),0);glassSearch=search;search.setBackground(glassSurface(18));search.setLetterSpacing(0.01f);
         searchWrap.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));page.addView(searchWrap);
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter(s.toString());}public void afterTextChanged(android.text.Editable e){}});
         LinearLayout section=new LinearLayout(this);section.setGravity(Gravity.CENTER_VERTICAL);section.setPadding(dp(2),dp(16),dp(2),dp(8));
@@ -1297,8 +1298,8 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(false);
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(1);
-        panel.setPadding(dp(4),dp(12),dp(4),dp(18));
-        panel.setBackground(glassPanel(settingsGlassStrength));
+        panel.setPadding(dp(10),dp(12),dp(10),dp(18));
+        panel.setBackground(settingsSurface());
         glassSettingsPanel=panel;
         addSettingRow(panel,"外观模式",themeMode==0?"跟随系统":(themeMode==1?"浅色模式":"深色模式"),()->showAppearanceSettings());
         addSettingRow(panel,"封面提取颜色皮肤",getArtworkSkinSummary(),()->showArtworkSkinSettings());
@@ -1690,12 +1691,18 @@ public class MainActivity extends Activity {
         });
         dialog.show();
     }
+    private android.graphics.drawable.Drawable settingsSurface(){
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xE51A2028,0xE012171E,0xE51A2028});
+        surface.setCornerRadius(dp(26));surface.setStroke(dp(1),0x557F8B98);return surface;
+    }
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
-        LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(4),dp(13),dp(4),dp(13));
-        TextView name=label(title,14,TEXT,true),value=label(detail,11,MUTED,false);value.setPadding(0,dp(4),0,0);row.addView(name);row.addView(value);
-        row.setBackgroundColor(Color.TRANSPARENT);
+        LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(15),dp(14),dp(15),dp(14));
+        TextView name=label(title,14,TEXT,true);name.setLetterSpacing(0.005f);
+        TextView value=label(detail,11,TEXT,false);value.setAlpha(0.68f);value.setPadding(0,dp(5),0,0);row.addView(name);row.addView(value);
+        row.setBackground(shape(isDarkTheme()?0xB91D232B:0xD72A3038,dp(17),0x334D5966,dp(1)));
         row.setOnClickListener(v->{v.animate().alpha(0.72f).setDuration(65).withEndAction(()->{v.animate().alpha(1f).setDuration(100).start();action.run();}).start();});
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=0;panel.addView(row,lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);panel.addView(row,lp);
     }
     private void showPlaybackSpeedSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(12),dp(22),dp(8));
