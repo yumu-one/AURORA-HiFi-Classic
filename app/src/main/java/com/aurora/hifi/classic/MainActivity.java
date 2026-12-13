@@ -867,6 +867,7 @@ public class MainActivity extends Activity {
                 expandedPage.animate().alpha(1f).setDuration(460)
                     .setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f)).start();
                 expandedArtworkSurface.animate().alpha(1f).setDuration(460).start();
+                expandedCover.animate().alpha(1f).setDuration(460).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
                 miniPlayerBar.animate().alpha(0f).setDuration(360)
                     .setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
                 morph.animate().translationX(dx).translationY(dy).scaleX(uniformScale).scaleY(uniformScale).alpha(0f)
