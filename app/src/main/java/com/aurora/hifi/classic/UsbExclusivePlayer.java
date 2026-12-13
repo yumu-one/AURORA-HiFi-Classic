@@ -57,8 +57,7 @@ public final class UsbExclusivePlayer {
     public void stop() {
         running=false;
         synchronized(this){notifyAll();}
-        if(worker!=null)worker.interrupt();
-        UsbExclusiveAudio.close();
+        if(worker!=null){worker.interrupt();if(Thread.currentThread()!=worker){try{worker.join(2500);}catch(InterruptedException e){Thread.currentThread().interrupt();}}}
     }
 
     private void decode() {
