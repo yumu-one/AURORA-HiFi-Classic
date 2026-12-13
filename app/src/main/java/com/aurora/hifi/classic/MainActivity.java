@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private int defaultAccent=0xFFD4DCE4;
     private int TEXT=0xFFFFFFFF, MUTED=0xFFFFFFFF, ACCENT=0xFFFFFFFF;
     private boolean english=false, seeking=false, prepared=false;
-    private int palette=0, index=-1, currentLyric=-1, blurAmount=16;
+    private int palette=0, themeMode=0, index=-1, currentLyric=-1, blurAmount=16;
     private int lyricFontSize=15, currentLyricFontSize=21;
     private final List<Track> tracks=new ArrayList<Track>();
     private final PlaybackQueue playbackQueue=new PlaybackQueue();
@@ -173,7 +173,8 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         english=getPreferences(0).getBoolean("english",false);
-        palette=0;
+        themeMode=getPreferences(0).getInt("theme_mode",0);
+        palette=themeMode==1?-1:0;
         blurAmount=getPreferences(0).getInt("background_blur",16);
         lyricFontSize=getPreferences(0).getInt("lyric_font_size",15);
         currentLyricFontSize=getPreferences(0).getInt("current_lyric_font_size",21);
@@ -203,7 +204,7 @@ public class MainActivity extends Activity {
         root=new FrameLayout(this);
         backgroundImage=new ImageView(this);backgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(backgroundImage,new FrameLayout.LayoutParams(-1,-1));
-        View scrim=new View(this);scrim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:(palette==-1&&!isSystemDark()?0x22FFFFFF:0xA8000000));root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+        View scrim=new View(this);scrim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:(isDarkTheme()?0xA8000000:0x22000000));root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(10),dp(18),dp(8));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);
@@ -286,7 +287,7 @@ public class MainActivity extends Activity {
     private LinearLayout navItem(String glyph,String text,boolean active){
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.setGravity(Gravity.CENTER);
         wrap.setPadding(dp(2),dp(5),dp(2),dp(4));
-        if(active)wrap.setBackground(shape(palette==-1&&!isSystemDark()?0x66FFFFFF:0x665E6873,dp(24),0x224A5662,1));
+        if(active)wrap.setBackground(shape(isDarkTheme()?0x665E6873:0x44FFFFFF,dp(24),0x224A5662,1));
         TextView icon=new AppleStyleIcon(glyph,19,active?ACCENT:MUTED);
         TextView caption=label(text,9,active?TEXT:MUTED,active);caption.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams iconLp=new LinearLayout.LayoutParams(-1,dp(30));
@@ -297,7 +298,7 @@ public class MainActivity extends Activity {
 
     private android.graphics.drawable.Drawable glassPanel(){ return glassPanel(glassStrength); }
     private android.graphics.drawable.Drawable glassPanel(int strength){
-        boolean light=palette==-1&&!isSystemDark();
+        boolean light=!isDarkTheme();
         // Neutral smoked glass: avoid near-white in light mode and near-black in dark mode.
         GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             light
@@ -1106,9 +1107,35 @@ public class MainActivity extends Activity {
         return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             != android.content.res.Configuration.UI_MODE_NIGHT_NO;
     }
+    private boolean isDarkTheme(){return themeMode==2||(themeMode==0&&isSystemDark());}
     private void applyPalette(){
-        BG=0xFF101216;PANEL=0xFF1A1E23;PANEL2=0xFF252B32;
-        TEXT=Color.WHITE;MUTED=Color.WHITE;ACCENT=Color.WHITE;
+        boolean dark=isDarkTheme();
+        BG=dark?0xFF101216:0xFFF3F5F7;
+        PANEL=dark?0xFF1A1E23:0xFFE5E9ED;
+        PANEL2=dark?0xFF252B32:0xFFD8DEE4;
+        TEXT=dark?Color.WHITE:0xFF171B20;
+        MUTED=dark?0xFFD5D9DE:0xFF454D56;
+        ACCENT=defaultAccent;
+    }
+    private void showAppearanceSettings(){
+        String[] modes={"跟随系统","浅色模式","深色模式"};
+        new android.app.AlertDialog.Builder(this).setTitle("外观模式")
+            .setSingleChoiceItems(modes,themeMode,(d,which)->{
+                themeMode=which;palette=which==1?-1:0;
+                getPreferences(0).edit().putInt("theme_mode",themeMode).apply();
+                d.dismiss();recreate();
+            }).setNegativeButton("取消",null).show();
+    }
+    private void showArtworkSkinSettings(){
+        boolean enabled=getPreferences(0).getBoolean("artwork_skin",true);
+        new android.app.AlertDialog.Builder(this).setTitle("封面提取颜色皮肤")
+            .setMessage("从当前歌曲封面提取主色，用作播放器强调色与模块色调。")
+            .setPositiveButton(enabled?"关闭":"开启",(d,w)->{
+                boolean next=!enabled;getPreferences(0).edit().putBoolean("artwork_skin",next).apply();
+                if(!next){ACCENT=defaultAccent;PANEL=isDarkTheme()?0xFF1A1E23:0xFFE5E9ED;PANEL2=isDarkTheme()?0xFF252B32:0xFFD8DEE4;}
+                else if(cover!=null&&cover.getDrawable()!=null)loadCover(index>=0&&index<tracks.size()?tracks.get(index):null);
+                recreate();
+            }).setNegativeButton("取消",null).show();
     }
     private void showSettings(){
         if(root==null||settingsOpen)return;
@@ -1137,6 +1164,8 @@ public class MainActivity extends Activity {
         panel.setPadding(dp(4),dp(12),dp(4),dp(18));
         panel.setBackground(glassPanel(settingsGlassStrength));
         glassSettingsPanel=panel;
+        addSettingRow(panel,"外观模式",themeMode==0?"跟随系统":(themeMode==1?"浅色模式":"深色模式"),()->showAppearanceSettings());
+        addSettingRow(panel,"封面提取颜色皮肤",getPreferences(0).getBoolean("artwork_skin",true)?"已开启 · 使用当前封面主色":"已关闭",()->showArtworkSkinSettings());
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
@@ -1279,7 +1308,7 @@ public class MainActivity extends Activity {
                 getPreferences(0).edit().putInt("glass_strength",72).putInt("settings_glass_strength",72).apply();applyGlassSettings();
             });
         });
-        dialog.show();styleSettingsDialog(dialog);
+        dialog.show();
     }
     private void addSettingRow(LinearLayout panel,String title,String detail,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(dp(4),dp(13),dp(4),dp(13));
@@ -1291,10 +1320,10 @@ public class MainActivity extends Activity {
     private void showFolderSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),dp(8));TextView note=label("可连续添加多个音乐目录；点击目录即可移除。",11,MUTED,false);note.setPadding(0,0,0,dp(10));box.addView(note);
         for(int n=0;n<selectedTrees.size();n++){final int at=n;TextView item=label("▣  "+selectedTrees.get(n).getLastPathSegment()+"     ×",13,TEXT,false);item.setPadding(dp(8),dp(11),dp(8),dp(11));item.setOnClickListener(v->{selectedTrees.remove(at);saveMusicFolders();scan();});box.addView(item);}
-        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("音乐目录").setView(box).setPositiveButton("＋ 添加文件夹",(d,w)->chooseMusicFolder()).setNegativeButton("关闭",null).setNeutralButton("清空目录",(d,w)->{selectedTrees.clear();saveMusicFolders();scan();}).create();dialog.show();styleSettingsDialog(dialog);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("音乐目录").setView(box).setPositiveButton("＋ 添加文件夹",(d,w)->chooseMusicFolder()).setNegativeButton("关闭",null).setNeutralButton("清空目录",(d,w)->{selectedTrees.clear();saveMusicFolders();scan();}).create();dialog.show();
     }
     private void saveMusicFolders(){StringBuilder value=new StringBuilder();for(Uri u:selectedTrees){if(value.length()>0)value.append((char)10);value.append(u.toString());}getPreferences(0).edit().putString("music_trees",value.toString()).apply();}
-    private void showLanguageSettings(){final String[] a={"简体中文","English"};android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).create();dialog.show();styleSettingsDialog(dialog);}
+    private void showLanguageSettings(){final String[] a={"简体中文","English"};android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("语言").setSingleChoiceItems(a,english?1:0,(d,w)->{english=w==1;getPreferences(0).edit().putBoolean("english",english).apply();d.dismiss();recreate();}).setNegativeButton("取消",null).create();dialog.show();}
     private void chooseBackground(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_BACKGROUND);}catch(Exception e){Toast.makeText(this,"无法打开图片选择器",Toast.LENGTH_SHORT).show();}}
     private void applyMiniLayoutSettings(){
         if(miniPlayerBar!=null){miniPlayerBar.setTranslationY(dp(miniBarOffsetDp));miniPlayerBar.setMinimumHeight(dp(miniBarHeightDp));int vertical=Math.max(2,(miniBarHeightDp-miniCoverSizeDp)/2);miniPlayerBar.setPadding(dp(9),dp(vertical),dp(8),dp(vertical));}
@@ -1369,7 +1398,7 @@ public class MainActivity extends Activity {
                 applyImmersiveLayoutSettings();
             });
         });
-        dialog.show();styleSettingsDialog(dialog);
+        dialog.show();
     }
     private void showMiniLayoutSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(8),dp(22),dp(8));
@@ -1418,38 +1447,39 @@ public class MainActivity extends Activity {
                 applyMiniLayoutSettings();
             });
         });
-        dialog.show();styleSettingsDialog(dialog);
+        dialog.show();
     }
     private void showBlurSettings(){
-        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(18),dp(22),dp(12));
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);
+        box.setPadding(dp(22),dp(12),dp(22),dp(8));
         TextView value=label("模糊强度  ·  "+blurAmount+" / 28",14,TEXT,true);
-        SeekBar b=new SeekBar(this);b.setMax(28);b.setProgress(blurAmount);
-        b.setMinimumHeight(dp(58));b.setPadding(dp(2),dp(16),dp(2),dp(16));b.setScaleY(1.35f);
-        TextView hint=label("数值越大，背景越柔和。",11,MUTED,false);hint.setPadding(0,dp(8),0,0);
-        b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}public void onProgressChanged(SeekBar s,int p,boolean from){value.setText("模糊强度  ·  "+p+" / 28");}});
-        box.addView(value);box.addView(b,new LinearLayout.LayoutParams(-1,dp(70)));box.addView(hint);
+        value.setPadding(0,0,0,dp(8));
+        SeekBar slider=new SeekBar(this);
+        slider.setMax(28);slider.setProgress(Math.max(0,Math.min(28,blurAmount)));
+        slider.setPadding(dp(4),dp(8),dp(4),dp(8));
+        slider.setMinimumHeight(dp(48));
+        slider.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(58)));
+        TextView hint=label("向右拖动可增强背景模糊。",11,MUTED,false);
+        hint.setPadding(0,dp(4),0,0);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
+                value.setText("模糊强度  ·  "+progress+" / 28");
+            }
+        });
+        box.addView(value);box.addView(slider);box.addView(hint);
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("背景图片模糊").setView(box)
-            .setPositiveButton("应用",(d,w)->{blurAmount=b.getProgress();getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();})
-            .setNegativeButton("取消",null).setNeutralButton("恢复默认",(d,w)->{blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();}).create();
-        dialog.show();styleSettingsDialog(dialog);
-    }
-    private void styleSettingsDialog(android.app.AlertDialog dialog){
-        if(dialog==null)return;
-        android.view.Window window=dialog.getWindow();
-        if(window!=null){
-            android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
-            surface.setColor(0xF21B2433);surface.setCornerRadius(dp(26));
-            surface.setStroke(dp(1),0x334D607A);
-            window.setBackgroundDrawable(surface);
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            android.view.WindowManager.LayoutParams attrs=window.getAttributes();attrs.dimAmount=0.58f;window.setAttributes(attrs);
-            window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(36),dp(460)),-2);
-        }
-        int white=Color.WHITE;
-        int[] buttons={android.content.DialogInterface.BUTTON_POSITIVE,android.content.DialogInterface.BUTTON_NEGATIVE,android.content.DialogInterface.BUTTON_NEUTRAL};
-        for(int which:buttons){android.widget.Button button=dialog.getButton(which);if(button!=null){button.setTextColor(white);button.setAllCaps(false);button.setMinHeight(dp(48));}}
-        int titleId=getResources().getIdentifier("alertTitle","id","android");
-        TextView title=dialog.findViewById(titleId);if(title!=null){title.setTextColor(white);title.setTextSize(19);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);title.setPadding(dp(22),dp(16),dp(22),dp(4));}
+            .setPositiveButton("应用",(d,w)->{
+                blurAmount=slider.getProgress();
+                getPreferences(0).edit().putInt("background_blur",blurAmount).apply();
+                applyBackground();
+            })
+            .setNegativeButton("取消",null)
+            .setNeutralButton("恢复默认",(d,w)->{
+                blurAmount=16;getPreferences(0).edit().putInt("background_blur",blurAmount).apply();applyBackground();
+            }).create();
+        dialog.show();
     }
     private InputStream openBackgroundStream(Uri uri)throws IOException{
         if("file".equalsIgnoreCase(uri.getScheme()))return new java.io.FileInputStream(new java.io.File(uri.getPath()));
@@ -1768,9 +1798,9 @@ public class MainActivity extends Activity {
     private void applyArtworkPalette(Bitmap bitmap){
         // Artwork supplies the accent for playback content in every color profile;
         // the selected profile still controls the page background and surfaces.
-        ACCENT=extractArtworkColor(bitmap);
-        PANEL=blendColor(0xFF1A1E23,ACCENT,0.12f);
-        PANEL2=blendColor(0xFF252B32,ACCENT,0.20f);
+        ACCENT=getPreferences(0).getBoolean("artwork_skin",true)?extractArtworkColor(bitmap):defaultAccent;
+        PANEL=blendColor(isDarkTheme()?0xFF1A1E23:0xFFE5E9ED,ACCENT,isDarkTheme()?0.12f:0.08f);
+        PANEL2=blendColor(isDarkTheme()?0xFF252B32:0xFFD8DEE4,ACCENT,isDarkTheme()?0.20f:0.12f);
         // Keep typography neutral and naturally white; artwork color is reserved for icon accents.
         final int titleInk=0xFFFFFFFF;
         final int secondaryInk=0xFFFFFFFF;
