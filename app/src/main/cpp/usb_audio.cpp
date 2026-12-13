@@ -69,13 +69,13 @@ Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeWrite(
     if (!gStream || !data || offset < 0 || length < 0 || offset + length > env->GetArrayLength(data) || (length & 1)) return -1;
     jbyte* bytes = env->GetByteArrayElements(data, nullptr);
     if (!bytes) return -2;
-    const int16_t* src = reinterpret_cast<const int16_t*>(bytes + offset);
+    const uint8_t* src = reinterpret_cast<const uint8_t*>(bytes + offset);
     const uint64_t write = gWrite.load(std::memory_order_relaxed);
     const uint64_t read = gRead.load(std::memory_order_acquire);
     const uint64_t capacity = gRing.size();
     const uint64_t free = capacity - std::min<uint64_t>(capacity, write - read);
     const uint64_t count = std::min<uint64_t>(free, length / 2);
-    for (uint64_t i = 0; i < count; ++i) gRing[(write + i) % capacity] = src[i];
+    for (uint64_t i = 0; i < count; ++i) { int16_t sample; std::memcpy(&sample, src + i * 2, sizeof(sample)); gRing[(write + i) % capacity] = sample; }
     gWrite.store(write + count, std::memory_order_release);
     env->ReleaseByteArrayElements(data, bytes, JNI_ABORT);
     return static_cast<jint>(count * 2);
