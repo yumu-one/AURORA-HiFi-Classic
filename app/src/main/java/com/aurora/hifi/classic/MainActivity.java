@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private MediaSession mediaSession;
     private android.content.BroadcastReceiver mediaActionReceiver;
     private long lastMediaNotificationUpdate=0L;
+    private String lastMediaMetadataUri=null;
     private static final String ACTION_MEDIA_PREVIOUS="com.aurora.hifi.classic.MEDIA_PREVIOUS";
     private static final String ACTION_MEDIA_TOGGLE="com.aurora.hifi.classic.MEDIA_TOGGLE";
     private static final String ACTION_MEDIA_NEXT="com.aurora.hifi.classic.MEDIA_NEXT";
@@ -2209,16 +2210,18 @@ public class MainActivity extends Activity {
     private void updateMediaSession(boolean playing){
         if(mediaSession==null||Build.VERSION.SDK_INT<21)return;
         long nowMs=SystemClock.elapsedRealtime();
-        if(nowMs-lastMediaNotificationUpdate<900L){
-            try{long p=prepared&&player!=null?player.getCurrentPosition():0L;mediaSession.setPlaybackState(new PlaybackState.Builder()
-                .setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO)
-                .setState(playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING),p,playing?playbackSpeed:0f,nowMs).build());}catch(Throwable ignored){}
-            return;
-        }
-        lastMediaNotificationUpdate=nowMs;
         try{
             Track track=playbackQueue.getCurrentTrack();
             if(track==null)return;
+            boolean trackChanged=!track.uri.equals(lastMediaMetadataUri);
+            if(nowMs-lastMediaNotificationUpdate<900L&&!trackChanged){
+                long p=prepared&&player!=null?player.getCurrentPosition():0L;
+                mediaSession.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO)
+                    .setState(playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING),p,playing?playbackSpeed:0f,nowMs).build());
+                return;
+            }
+            lastMediaNotificationUpdate=nowMs;
             MediaMetadata.Builder metadata=new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE,track.title==null?"未知曲目":track.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST,track.artist==null?"未知艺术家":track.artist)
@@ -2226,6 +2229,7 @@ public class MainActivity extends Activity {
             if(prepared&&player!=null)metadata.putLong(MediaMetadata.METADATA_KEY_DURATION,player.getDuration());
             Bitmap art=mediaArtwork();if(art!=null)metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,art);
             mediaSession.setMetadata(metadata.build());
+            lastMediaMetadataUri=track.uri;
             long actions=PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|
                 PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO;
             int state=playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING);
@@ -2241,7 +2245,7 @@ public class MainActivity extends Activity {
                 .setContentText(track.artist==null?"未知艺术家":track.artist)
                 .setCategory(Notification.CATEGORY_TRANSPORT).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setShowWhen(false).setOngoing(playing)
-                .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),
+                .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0)))
                 .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous,"上一首",mediaActionIntent(ACTION_MEDIA_PREVIOUS,1)).build())
                 .addAction(new Notification.Action.Builder(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"暂停":"播放",mediaActionIntent(ACTION_MEDIA_TOGGLE,2)).build())
