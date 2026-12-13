@@ -9,7 +9,10 @@
 static AAudioStream* gStream = nullptr;
 static std::vector<int16_t> gRing;
 static std::atomic<uint64_t> gRead{0}, gWrite{0};
+static std::atomic<int> gError{0};
 static int gChannels = 2;
+
+static void audioErrorCallback(AAudioStream*, void*, aaudio_result_t error) { gError.store(static_cast<int>(error), std::memory_order_release); }
 
 static aaudio_data_callback_result_t audioCallback(
         AAudioStream*, void* userData, void* audioData, int32_t frames) {
@@ -36,7 +39,7 @@ Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeOpen(
     if (channels < 1 || channels > 2 || sampleRate < 8000 || sampleRate > 384000) return -11;
     gChannels = channels;
     gRing.assign(1 << 19, 0);
-    gRead.store(0); gWrite.store(0);
+    gRead.store(0); gWrite.store(0); gError.store(0);
     AAudioStreamBuilder* builder = nullptr;
     aaudio_result_t result = AAudio_createStreamBuilder(&builder);
     if (result != AAUDIO_OK || !builder) return static_cast<jint>(result);
@@ -48,6 +51,7 @@ Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeOpen(
     AAudioStreamBuilder_setChannelCount(builder, channels);
     if (deviceId >= 0) AAudioStreamBuilder_setDeviceId(builder, deviceId);
     AAudioStreamBuilder_setDataCallback(builder, audioCallback, nullptr);
+    AAudioStreamBuilder_setErrorCallback(builder, audioErrorCallback, nullptr);
     result = AAudioStreamBuilder_openStream(builder, &gStream);
     AAudioStreamBuilder_delete(builder);
     if (result != AAUDIO_OK || !gStream) { gStream = nullptr; return static_cast<jint>(result); }
@@ -66,6 +70,7 @@ Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeOpen(
 extern "C" JNIEXPORT jint JNICALL
 Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeWrite(
         JNIEnv* env, jclass, jbyteArray data, jint offset, jint length) {
+    if (gError.load(std::memory_order_acquire) != 0) return -1000;
     if (!gStream || !data || offset < 0 || length < 0 || offset + length > env->GetArrayLength(data) || (length & 1)) return -1;
     jbyte* bytes = env->GetByteArrayElements(data, nullptr);
     if (!bytes) return -2;
@@ -105,4 +110,11 @@ Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeGetSampleRate(JNIEnv*, jcla
 extern "C" JNIEXPORT jint JNICALL
 Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativeGetChannelCount(JNIEnv*, jclass) {
     return gStream ? AAudioStream_getChannelCount(gStream) : 0;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_aurora_hifi_classic_UsbExclusiveAudio_nativePendingBytes(JNIEnv*, jclass) {
+    if (!gStream) return 0;
+    const uint64_t pending = gWrite.load(std::memory_order_acquire) - gRead.load(std::memory_order_acquire);
+    return static_cast<jint>(std::min<uint64_t>(pending * 2, 0x7fffffff));
 }
