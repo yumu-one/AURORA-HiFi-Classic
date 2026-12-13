@@ -51,11 +51,11 @@ public class TrackAdapter extends BaseAdapter {
         if(recycled==null){
             LinearLayout row=new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(2),dp(8),dp(4),dp(8));
+            row.setPadding(dp(4),dp(9),dp(6),dp(9));row.setMinimumHeight(dp(78));
             h=new Holder();
             h.artwork=new ImageView(context);h.artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            h.artwork.setBackground(placeholder());
-            LinearLayout.LayoutParams art=new LinearLayout.LayoutParams(dp(58),dp(58));
+            h.artwork.setBackground(placeholder());if(android.os.Build.VERSION.SDK_INT>=21)h.artwork.setClipToOutline(true);
+            LinearLayout.LayoutParams art=new LinearLayout.LayoutParams(dp(60),dp(60));
             art.rightMargin=dp(15);row.addView(h.artwork,art);
             LinearLayout meta=new LinearLayout(context);meta.setOrientation(LinearLayout.VERTICAL);
             meta.setGravity(Gravity.CENTER_VERTICAL);
@@ -110,7 +110,7 @@ public class TrackAdapter extends BaseAdapter {
     }
     private GradientDrawable placeholder(){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF3A424B,0xFF20262D});
-        d.setCornerRadius(dp(8));d.setStroke(dp(1),0x333D4853);return d;
+        d.setCornerRadius(dp(12));d.setStroke(dp(1),0x553D4853);return d;
     }
     private int dp(float v){return (int)(v*context.getResources().getDisplayMetrics().density+0.5f);}
 }
