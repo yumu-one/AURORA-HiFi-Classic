@@ -1036,18 +1036,27 @@ public class MainActivity extends Activity {
         if(expandedSubMode!=1||expandedLyricColumn==null)return;
         expandedLyricColumn.removeAllViews();expandedLyricViews.clear();
         if(lyrics.isEmpty()){TextView empty=label("暂无同步歌词\n导入同名 .lrc 文件或手动载入",13,MUTED,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(30),0,dp(30));expandedLyricColumn.addView(empty);return;}
-        for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);line.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);line.setPadding(dp(8),dp(7),dp(8),dp(7));line.setMaxLines(3);line.setEllipsize(android.text.TextUtils.TruncateAt.END);line.setIncludeFontPadding(true);line.getPaint().setSubpixelText(true);line.getPaint().setAntiAlias(true);line.setOnClickListener(v->{if(player!=null&&prepared){long target=Math.max(0,Math.min((long)player.getDuration(),lyrics.get(n).timeMs));player.seekTo((int)target);if(seek!=null&&player.getDuration()>0)seek.setProgress((int)(target*1000L/player.getDuration()));if(expandedSeek!=null&&player.getDuration()>0)expandedSeek.setProgress((int)(target*1000L/player.getDuration()));}});expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
+        for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);line.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);line.setPadding(dp(8),dp(7),dp(8),dp(7));line.setMaxLines(3);line.setEllipsize(android.text.TextUtils.TruncateAt.END);line.setIncludeFontPadding(true);line.setLineSpacing(dp(4),1.0f);line.getPaint().setSubpixelText(true);line.getPaint().setAntiAlias(true);line.setOnClickListener(v->{if(player!=null&&prepared){long target=Math.max(0,Math.min((long)player.getDuration(),lyrics.get(n).timeMs));player.seekTo((int)target);if(seek!=null&&player.getDuration()>0)seek.setProgress((int)(target*1000L/player.getDuration()));if(expandedSeek!=null&&player.getDuration()>0)expandedSeek.setProgress((int)(target*1000L/player.getDuration()));}});expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
         int active=currentLyric;currentLyric=-1;updateLyricHighlight(active,false);
         for(TextView line:expandedLyricViews){line.setAlpha(0f);line.setTranslationY(dp(8));line.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
     }
     private CharSequence buildLyricDisplayText(String raw,boolean active){
         if(raw==null)return "";
-        int split=raw.indexOf('\n');
-        if(split<0)return raw;
+        String[] rows=raw.split("\\n",-1);
+        if(rows.length<=1)return raw;
         SpannableStringBuilder styled=new SpannableStringBuilder(raw);
-        int secondaryColor=Color.WHITE;
-        styled.setSpan(new RelativeSizeSpan(0.76f),split,raw.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        styled.setSpan(new ForegroundColorSpan(secondaryColor),split,raw.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int offset=rows[0].length()+1;
+        // Stacked lyric convention: original, translation, then phonetic/transliteration.
+        for(int i=1;i<rows.length;i++){
+            int end=offset+rows[i].length();
+            if(end>offset){
+                float size=i==1?0.78f:0.68f;
+                int color=i==1?0xFFD0D7E0:0xFF9AA8B8;
+                styled.setSpan(new RelativeSizeSpan(size),offset,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                styled.setSpan(new ForegroundColorSpan(color),offset,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            offset=end+1;
+        }
         return styled;
     }
 
