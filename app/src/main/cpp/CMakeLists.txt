@@ -25,6 +25,9 @@ if(NOT aaudio-lib)
 endif()
 
 target_compile_features(aurora_usb_audio PRIVATE cxx_std_17)
+# Compile this optional JNI library against API 26; Java loads it only on API 26+.
+target_compile_options(aurora_usb_audio PRIVATE "--target=${ANDROID_TRIPLE}26")
+target_link_options(aurora_usb_audio PRIVATE "--target=${ANDROID_TRIPLE}26")
 # The app remains installable on API 24, but this shared library is only loaded
 # by Java on API 26+. Compile AAudio declarations against that runtime floor.
 target_compile_options(aurora_usb_audio PRIVATE -D__ANDROID_API__=26)
