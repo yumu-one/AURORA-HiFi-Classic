@@ -1021,7 +1021,7 @@ public class MainActivity extends Activity {
         expandedFooter.animate().translationY(0f).alpha(1f).setDuration(240)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->showPlayerMode()).start();
     }
-    @Override public void onBackPressed(){if(settingsOpen){closeSettingsPage();return;}if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode==1){revealFooterThenCover();}else if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
+    @Override public void onBackPressed(){if(usbExclusivePage!=null){closeUsbExclusiveWindow();return;}if(settingsOpen){closeSettingsPage();return;}if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode==1){revealFooterThenCover();}else if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
 
     private void refreshExpandedLyrics(){
         if(expandedTitle==null)return;
