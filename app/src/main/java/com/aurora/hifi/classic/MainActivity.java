@@ -201,12 +201,31 @@ public class MainActivity extends Activity {
         if(savedBackground!=null)try{backgroundUri=Uri.parse(savedBackground);}catch(Exception ignored){}
         applyPalette();
         if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
+        prefer120HzDisplayMode();
         buildUi();
         adapter=new TrackAdapter(this,new ArrayList<Track>());
         list.setAdapter(adapter);
         list.setOnItemClickListener((a,v,p,id)->startLibraryQueue(tracks.indexOf(adapter.getItemTrack(p))));
         requestAccess();
         startTicker();
+    }
+
+    private void prefer120HzDisplayMode(){
+        if(Build.VERSION.SDK_INT<23)return;
+        try{
+            android.view.Display display=getWindowManager().getDefaultDisplay();
+            android.view.Display.Mode[] modes=display.getSupportedModes();
+            android.view.Display.Mode best=null;
+            float bestRate=0f;
+            for(android.view.Display.Mode mode:modes){
+                float rate=mode.getRefreshRate();
+                if(rate>=119f&&rate<=121f&&rate>bestRate){best=mode;bestRate=rate;}
+            }
+            if(best==null)return;
+            android.view.WindowManager.LayoutParams params=getWindow().getAttributes();
+            params.preferredDisplayModeId=best.getModeId();
+            getWindow().setAttributes(params);
+        }catch(Throwable ignored){}
     }
 
     private void buildUi(){
@@ -651,13 +670,14 @@ public class MainActivity extends Activity {
         // The active line is anchored at a fixed upper-left focus point; the list moves beneath it.
         int screenFocusY=(int)(getResources().getDisplayMetrics().heightPixels*0.30f);
         int lineStep=dp(Math.max(38,currentLyricFontSize+22));
-        holder.setPadding(dp(26),0,dp(22),dp(260));
+        holder.setPadding(dp(24),Math.max(dp(88),screenFocusY-lineStep),dp(22),dp(300));
         expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.START);
         holder.addView(expandedLyricColumn,new LinearLayout.LayoutParams(-1,-2));
         lyricsViewport.addView(holder);
         fadeViewport.addView(lyricsViewport,new FrameLayout.LayoutParams(-1,-1));
-        FrameLayout.LayoutParams viewportLp=new FrameLayout.LayoutParams(-1,dp(Math.max(132,(currentLyricFontSize+22)*3)));
-        viewportLp.topMargin=Math.max(dp(88),screenFocusY-lineStep);
+        // Full-screen lyric canvas: the active line is kept at 30% screen height,
+        // while every preceding and following line remains available to scroll.
+        FrameLayout.LayoutParams viewportLp=new FrameLayout.LayoutParams(-1,-1);
         lyricLayer.addView(fadeViewport,viewportLp);
         expandedPage.addView(lyricLayer,new FrameLayout.LayoutParams(-1,-1));
         if(expandedFooter!=null)expandedFooter.bringToFront();
@@ -1022,7 +1042,7 @@ public class MainActivity extends Activity {
         }
         if(scroll&&active>=0&&active<expandedLyricViews.size()&&lyricScroll!=null){
             final View target=expandedLyricViews.get(active);
-            final int focusY=dp(Math.max(38,currentLyricFontSize+22));
+            final int focusY=(int)(getResources().getDisplayMetrics().heightPixels*0.30f);
             lyricScroll.post(()->lyricScroll.smoothScrollTo(0,Math.max(0,target.getTop()-focusY)));
         }
     }
