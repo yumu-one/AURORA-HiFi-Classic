@@ -156,7 +156,7 @@ public final class UsbExclusivePlayer {
                     if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)outputDone=true;
                 }
             }
-            if(running&&opened){while(running&&UsbExclusiveAudio.pendingBytes()>0)SystemClock.sleep(8);}
+            if(running&&opened){while(running){int pending=UsbExclusiveAudio.pendingBytes();if(pending<0)throw new IllegalStateException("USB DAC 已断开或独占音频流发生错误");if(pending==0)break;SystemClock.sleep(8);}}
             if(running){listener.onPosition(durationMs>0?durationMs:positionMs);listener.onComplete();}
         } catch(InterruptedException ignored) {
             Thread.currentThread().interrupt();
