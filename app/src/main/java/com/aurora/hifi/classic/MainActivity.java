@@ -644,14 +644,13 @@ public class MainActivity extends Activity {
         // The active line is anchored at a fixed upper-left focus point; the list moves beneath it.
         int screenFocusY=(int)(getResources().getDisplayMetrics().heightPixels*0.30f);
         int lineStep=dp(Math.max(38,currentLyricFontSize+22));
-        int focusY=Math.max(dp(12),screenFocusY-dp(88)-lineStep);
-        holder.setPadding(dp(26),focusY,dp(22),dp(260));
+        holder.setPadding(dp(26),0,dp(22),dp(260));
         expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.START);
         holder.addView(expandedLyricColumn,new LinearLayout.LayoutParams(-1,-2));
         lyricsViewport.addView(holder);
         fadeViewport.addView(lyricsViewport,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams viewportLp=new FrameLayout.LayoutParams(-1,dp(Math.max(132,(currentLyricFontSize+22)*3)));
-        viewportLp.topMargin=dp(88)+Math.max(dp(8),(int)(getResources().getDisplayMetrics().heightPixels*0.30f)-dp(88)-dp((currentLyricFontSize+22)*2));
+        viewportLp.topMargin=Math.max(dp(88),screenFocusY-lineStep);
         lyricLayer.addView(fadeViewport,viewportLp);
         expandedPage.addView(lyricLayer,new FrameLayout.LayoutParams(-1,-1));
         if(expandedFooter!=null)expandedFooter.bringToFront();
