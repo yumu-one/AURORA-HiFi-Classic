@@ -108,6 +108,11 @@ public class MainActivity extends Activity {
     private TextView expandedFormat, expandedDuration, queueAction, lyricsAction, footerShuffle, footerRepeat;
     private TextView miniHiResBadge, expandedHiResBadge;
     private boolean currentTrackHiRes=false;
+    private FrameLayout usbExclusivePage;
+    private TextView usbWindowStatus, usbWindowDevice, usbWindowOutput, usbWindowError;
+    private LinearLayout usbWindowDeviceList;
+    private android.media.AudioManager.AudioDeviceCallback usbDeviceCallback;
+    private String usbLastError="";
     private static final class AudioInfo { final String display; final boolean hiRes; AudioInfo(String d,boolean h){display=d;hiRes=h;} }
     // The cover itself fades through alpha, revealing the artwork-derived backdrop beneath it.
     private final class ArtworkFadeImageView extends ImageView {
@@ -1298,7 +1303,7 @@ public class MainActivity extends Activity {
         addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());
         usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
         usbDeviceId=getPreferences(0).getInt("usb_exclusive_device",-1);
-        addSettingRow(panel,"USB DAC 独占输出",usbExclusiveEnabled?"已启用 · 设备 ID "+usbDeviceId:"关闭",()->showUsbExclusiveSettings());
+        addSettingRow(panel,"USB DAC 独占输出",usbExclusiveEnabled?"已配置 · 设备 ID "+usbDeviceId:"独立控制中心",()->showUsbExclusiveWindow());
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
@@ -1321,18 +1326,138 @@ public class MainActivity extends Activity {
     }
     private View settingsPage;
 
-    private void showUsbExclusiveSettings(){
-        if(Build.VERSION.SDK_INT<26){new android.app.AlertDialog.Builder(this).setMessage("USB 独占输出需要 Android 8.0 或更高版本。").setPositiveButton("确定",null).show();return;}
+    private void showUsbExclusiveWindow(){
+        if(root==null||usbExclusivePage!=null)return;
+        usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
+        usbDeviceId=getPreferences(0).getInt("usb_exclusive_device",-1);
+        usbLastError="";
+        FrameLayout page=new FrameLayout(this);
+        page.setBackgroundColor(BG);
+        LinearLayout column=new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(18),dp(12),dp(18),dp(16));
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back=label("‹",32,TEXT,false);back.setGravity(Gravity.CENTER);
+        header.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));
+        LinearLayout titleBox=new LinearLayout(this);titleBox.setOrientation(1);
+        titleBox.addView(label("USB 独占输出",20,TEXT,true));
+        titleBox.addView(label("USB DAC · AAudio Exclusive",10,MUTED,false));
+        header.addView(titleBox,new LinearLayout.LayoutParams(0,-2,1));
+        TextView refresh=label("↻",25,TEXT,true);refresh.setGravity(Gravity.CENTER);refresh.setBackground(glassSurface(22));
+        header.addView(refresh,new LinearLayout.LayoutParams(dp(46),dp(44)));
+        column.addView(header);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(18),0,dp(12));
+        LinearLayout statusCard=new LinearLayout(this);statusCard.setOrientation(1);statusCard.setPadding(dp(18),dp(18),dp(18),dp(18));statusCard.setBackground(glassPanel(settingsGlassStrength));
+        statusCard.addView(label("独占状态",11,MUTED,true));
+        usbWindowStatus=label("尚未建立独占音频流",22,TEXT,true);LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(8);statusCard.addView(usbWindowStatus,st);
+        usbWindowDevice=label("未选择 USB DAC",12,MUTED,false);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(8);statusCard.addView(usbWindowDevice,st);
+        usbWindowOutput=label("输出参数将在成功打开独占流后显示",11,MUTED,false);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(5);statusCard.addView(usbWindowOutput,st);
+        usbWindowError=label("",11,0xFFFF8A80,false);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(8);statusCard.addView(usbWindowError,st);
+        content.addView(statusCard);
+        TextView deviceTitle=label("可用 USB 输出设备",16,TEXT,true);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(22);st.bottomMargin=dp(8);content.addView(deviceTitle,st);
+        usbWindowDeviceList=new LinearLayout(this);usbWindowDeviceList.setOrientation(1);content.addView(usbWindowDeviceList);
+        TextView infoTitle=label("工作方式",15,TEXT,true);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(22);st.bottomMargin=dp(8);content.addView(infoTitle,st);
+        TextView info=label("启用后，播放歌曲时由 MediaCodec 解码，再将 PCM 送入指定 USB DAC 的 AAudio 独占流。只有系统确实授予 Exclusive，且设备 ID、采样率、声道数和 PCM 格式全部匹配，才会报告成功。",12,MUTED,false);info.setLineSpacing(dp(4),1f);content.addView(info);
+        TextView limits=label("要求：Android 8.0 或更高版本。当前输出为 PCM 16-bit；不等同于原始位深直通或 Bit-perfect。设备不支持对应格式时会明确失败，不会自动切回普通输出。",11,MUTED,false);limits.setLineSpacing(dp(4),1f);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(10);content.addView(limits,st);
+        scroll.addView(content);column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(0,dp(10),0,0);
+        TextView enable=label(usbExclusiveEnabled?"关闭独占输出":"启用独占输出",14,TEXT,true);enable.setGravity(Gravity.CENTER);enable.setPadding(dp(18),dp(13),dp(18),dp(13));enable.setBackground(shape(PANEL2,dp(24),0x665F6B78,1));
+        actions.addView(enable,new LinearLayout.LayoutParams(-1,dp(52)));column.addView(actions);
+        page.addView(column,new FrameLayout.LayoutParams(-1,-1));
+        root.addView(page,new FrameLayout.LayoutParams(-1,-1));
+        page.setAlpha(0f);page.setTranslationY(dp(12));page.animate().alpha(1f).translationY(0f).setDuration(220).start();
+        usbExclusivePage=page;
+        back.setOnClickListener(v->closeUsbExclusiveWindow());
+        refresh.setOnClickListener(v->refreshUsbExclusiveWindow());
+        enable.setOnClickListener(v->{
+            if(!UsbExclusiveAudio.isSupported()){
+                usbLastError="当前 Android 版本不支持 AAudio Exclusive（需要 Android 8.0+）";
+                updateUsbExclusiveWindow();return;
+            }
+            if(usbExclusiveEnabled){
+                usbExclusiveEnabled=false;usbDeviceId=-1;
+                getPreferences(0).edit().putBoolean("usb_exclusive_enabled",false).putInt("usb_exclusive_device",-1).apply();
+                if(usbPlayer!=null&&index>=0&&index<playbackQueue.size()){release();playTrack(index);}
+                Toast.makeText(this,"已关闭 USB 独占输出",Toast.LENGTH_SHORT).show();
+            }else{
+                if(usbDeviceId<0){usbLastError="请先选择一个 USB DAC";updateUsbExclusiveWindow();return;}
+                usbExclusiveEnabled=true;
+                getPreferences(0).edit().putBoolean("usb_exclusive_enabled",true).putInt("usb_exclusive_device",usbDeviceId).apply();
+                usbLastError="";
+                if(index>=0&&index<playbackQueue.size())playTrack(index);
+                else{usbLastError="已启用。选择一首歌曲开始建立并验证独占音频流。";}
+            }
+            updateUsbExclusiveWindow();
+        });
+        if(Build.VERSION.SDK_INT>=23){
+            usbDeviceCallback=new android.media.AudioManager.AudioDeviceCallback(){
+                @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] added){refreshUsbExclusiveWindow();}
+                @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] removed){refreshUsbExclusiveWindow();}
+            };
+            ((android.media.AudioManager)getSystemService(AUDIO_SERVICE)).registerAudioDeviceCallback(usbDeviceCallback,handler);
+        }
+        refreshUsbExclusiveWindow();
+    }
+
+    private void refreshUsbExclusiveWindow(){
+        if(usbExclusivePage==null)return;
+        usbWindowDeviceList.removeAllViews();
         android.media.AudioManager am=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
-        java.util.List<UsbExclusiveAudio.Device> devices=UsbExclusiveAudio.findUsbOutputs(am);
-        java.util.List<String> labels=new ArrayList<>();labels.add("关闭 USB 独占输出");
-        for(UsbExclusiveAudio.Device d:devices)labels.add(d.name+" · ID "+d.id);
-        new android.app.AlertDialog.Builder(this).setTitle("选择 USB 独占输出设备").setItems(labels.toArray(new String[0]),(dialog,which)->{
-            if(which==0){usbExclusiveEnabled=false;usbDeviceId=-1;getPreferences(0).edit().putBoolean("usb_exclusive_enabled",false).putInt("usb_exclusive_device",-1).apply();Toast.makeText(this,"已关闭 USB 独占输出",Toast.LENGTH_SHORT).show();}
-            else{UsbExclusiveAudio.Device d=devices.get(which-1);usbDeviceId=d.id;usbExclusiveEnabled=true;getPreferences(0).edit().putBoolean("usb_exclusive_enabled",true).putInt("usb_exclusive_device",usbDeviceId).apply();Toast.makeText(this,"已选择 "+d.name+"。下次播放时尝试真正的 Exclusive 模式。",Toast.LENGTH_LONG).show();}
-            if(settingsOpen){closeSettingsPage();handler.postDelayed(this::showSettings,260);}
-        }).setNegativeButton("取消",null).show();
-        if(devices.isEmpty())Toast.makeText(this,"未检测到 USB DAC / USB 耳机输出设备",Toast.LENGTH_LONG).show();
+        List<UsbExclusiveAudio.Device> devices=UsbExclusiveAudio.findUsbOutputs(am);
+        boolean selectedFound=false;
+        for(UsbExclusiveAudio.Device d:devices){
+            if(d.id==usbDeviceId)selectedFound=true;
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(13),dp(12),dp(13));row.setBackground(glassSurface(18));
+            LinearLayout names=new LinearLayout(this);names.setOrientation(1);
+            names.addView(label(d.name,13,TEXT,true));
+            names.addView(label("设备 ID "+d.id+(d.id==usbDeviceId?" · 当前选择":""),10,MUTED,false));
+            row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+            TextView choose=label(d.id==usbDeviceId?"已选择":"选择",11,TEXT,true);choose.setGravity(Gravity.CENTER);row.addView(choose,new LinearLayout.LayoutParams(dp(58),dp(34)));
+            row.setOnClickListener(v->{
+                usbDeviceId=d.id;usbLastError="";
+                getPreferences(0).edit().putInt("usb_exclusive_device",usbDeviceId).apply();
+                if(usbExclusiveEnabled&&index>=0&&index<playbackQueue.size())playTrack(index);
+                refreshUsbExclusiveWindow();
+            });
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);usbWindowDeviceList.addView(row,lp);
+        }
+        if(devices.isEmpty()){
+            TextView none=label("没有检测到 USB DAC / USB 耳机。连接设备后点右上角刷新。",12,MUTED,false);none.setPadding(dp(14),dp(18),dp(14),dp(18));usbWindowDeviceList.addView(none);
+        }
+        if(usbExclusiveEnabled&&usbDeviceId>=0&&!selectedFound)usbLastError="已选择的 USB 设备已断开，请重新连接或选择其他设备。";
+        updateUsbExclusiveWindow();
+    }
+
+    private void updateUsbExclusiveWindow(){
+        if(usbExclusivePage==null||usbWindowStatus==null)return;
+        boolean active=usbPlayer!=null&&usbPlayer.isPlaying();
+        boolean supported=UsbExclusiveAudio.isSupported();
+        usbWindowStatus.setText(active?"EXCLUSIVE · 正在输出":(usbExclusiveEnabled?"已启用 · 等待独占流验证":"未启用"));
+        usbWindowStatus.setTextColor(active?0xFF7DDEA2:TEXT);
+        String deviceName="未选择 USB DAC";
+        if(usbDeviceId>=0){
+            android.media.AudioManager am=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+            for(UsbExclusiveAudio.Device d:UsbExclusiveAudio.findUsbOutputs(am))if(d.id==usbDeviceId){deviceName=d.name+" · ID "+d.id;break;}
+            if(deviceName.equals("未选择 USB DAC"))deviceName="所选设备 ID "+usbDeviceId+"（当前未连接）";
+        }
+        usbWindowDevice.setText(deviceName);
+        if(active){
+            usbWindowOutput.setText(UsbExclusiveAudio.actualSampleRate()+" Hz · "+UsbExclusiveAudio.actualChannels()+" ch · PCM 16-bit · AAudio Exclusive");
+        }else if(!supported)usbWindowOutput.setText("此设备系统版本不支持：需要 Android 8.0+");
+        else usbWindowOutput.setText("未建立音频流 · 采样率/声道将在播放时协商并核验");
+        usbWindowError.setText(usbLastError);
+        if(usbWindowDeviceList!=null&&usbWindowDeviceList.getChildCount()>0){}
+    }
+
+    private void closeUsbExclusiveWindow(){
+        if(usbExclusivePage==null)return;
+        FrameLayout closing=usbExclusivePage;usbExclusivePage=null;
+        if(usbDeviceCallback!=null&&Build.VERSION.SDK_INT>=23){
+            try{((android.media.AudioManager)getSystemService(AUDIO_SERVICE)).unregisterAudioDeviceCallback(usbDeviceCallback);}catch(Exception ignored){}
+            usbDeviceCallback=null;
+        }
+        closing.animate().alpha(0f).translationY(dp(8)).setDuration(170).withEndAction(()->{if(root!=null)root.removeView(closing);}).start();
     }
 
     private void closeSettingsPage(){
@@ -1935,7 +2060,7 @@ public class MainActivity extends Activity {
             final UsbExclusivePlayer candidate=new UsbExclusivePlayer(this,Uri.parse(t.uri),usbDeviceId,new UsbExclusivePlayer.Listener(){
                 public void onReady(long duration,int rate,int ch,int device){handler.post(()->{
                     if(usbPlayer!=holder[0])return;
-                    prepared=true;setPlaybackIcon(play,true);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,true);
+                    prepared=true;usbLastError="";setPlaybackIcon(play,true);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,true);updateUsbExclusiveWindow();
                     if(expandedDuration!=null)expandedDuration.setText(Track.formatTime((int)duration));
                     now.setText((t.title==null?"未知曲目":t.title)+" · USB 独占 "+rate+"Hz");
                     updateMediaSession(true);
@@ -1953,7 +2078,7 @@ public class MainActivity extends Activity {
                     updateMediaSession(false);int next=playbackQueue.getNextIndex();
                     if(next>=0)playTrack(next);else{prepared=false;usbPlayer=null;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
                 });}
-                public void onError(String message){handler.post(()->{if(usbPlayer!=holder[0])return;now.setText(message);release();});}
+                public void onError(String message){handler.post(()->{if(usbPlayer!=holder[0])return;now.setText(message);usbLastError=message;release();updateUsbExclusiveWindow();});}
             });
             usbPlayer=candidate;holder[0]=candidate;candidate.start();return;
         }
@@ -2321,7 +2446,7 @@ public class MainActivity extends Activity {
     private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&(player!=null||usbPlayer!=null))try{int d=usbPlayer!=null?(int)usbPlayer.getDuration():player.getDuration(),p=usbPlayer!=null?(int)usbPlayer.getPosition():player.getCurrentPosition();if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}if(mediaSession!=null&&mediaSession.isActive())updateMediaSession(usbPlayer!=null?usbPlayer.isPlaying():player.isPlaying());}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
     private void release(){
         prepared=false;
-        if(usbPlayer!=null){UsbExclusivePlayer old=usbPlayer;usbPlayer=null;old.stop();}
+        if(usbPlayer!=null){UsbExclusivePlayer old=usbPlayer;usbPlayer=null;old.stop();}updateUsbExclusiveWindow();
         if(speedAnimator!=null){speedAnimator.cancel();speedAnimator=null;}
         for(android.animation.ValueAnimator animator:eqBandAnimators.values())if(animator!=null)animator.cancel();
         eqBandAnimators.clear();
