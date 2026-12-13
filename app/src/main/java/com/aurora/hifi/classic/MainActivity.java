@@ -9,6 +9,8 @@ import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
+import android.media.PlaybackParams;
+import android.media.audiofx.Equalizer;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -70,6 +72,10 @@ public class MainActivity extends Activity {
     private View glassSource, glassSearch, glassNav;
     private ListView list;
     private MediaPlayer player;
+    private Equalizer equalizer;
+    private final Map<Short,android.animation.ValueAnimator> eqBandAnimators=new HashMap<Short,android.animation.ValueAnimator>();
+    private android.animation.ValueAnimator speedAnimator;
+    private float playbackSpeed=1.0f;
     private SeekBar seek, expandedSeek;
     private final Handler handler=new Handler();
     private Runnable ticker;
@@ -180,6 +186,7 @@ public class MainActivity extends Activity {
         lyricFontSize=getPreferences(0).getInt("lyric_font_size",15);
         currentLyricFontSize=getPreferences(0).getInt("current_lyric_font_size",21);
         lyricBlurStrength=getPreferences(0).getInt("lyric_blur_strength",4);
+        playbackSpeed=Math.max(0.1f,Math.min(5.0f,getPreferences(0).getFloat("playback_speed",1.0f)));
         miniBarOffsetDp=getPreferences(0).getInt("mini_bar_offset",0);
         miniInfoOffsetDp=getPreferences(0).getInt("mini_info_offset",0);
         miniInfoTextSize=getPreferences(0).getInt("mini_info_size",13);
@@ -1246,6 +1253,8 @@ public class MainActivity extends Activity {
         glassSettingsPanel=panel;
         addSettingRow(panel,"外观模式",themeMode==0?"跟随系统":(themeMode==1?"浅色模式":"深色模式"),()->showAppearanceSettings());
         addSettingRow(panel,"封面提取颜色皮肤",getArtworkSkinSummary(),()->showArtworkSkinSettings());
+        addSettingRow(panel,"播放速度",String.format(Locale.ROOT,"%.1fx",playbackSpeed)+" · 0.1x–5.0x",()->showPlaybackSpeedSettings());
+        addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
@@ -1397,6 +1406,98 @@ public class MainActivity extends Activity {
         row.setOnClickListener(v->{v.animate().alpha(0.72f).setDuration(65).withEndAction(()->{v.animate().alpha(1f).setDuration(100).start();action.run();}).start();});
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=0;panel.addView(row,lp);
     }
+    private void showPlaybackSpeedSettings(){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(22),dp(12),dp(22),dp(8));
+        TextView value=label(String.format(Locale.ROOT,"%.1fx",playbackSpeed),24,TEXT,true);value.setGravity(Gravity.CENTER);
+        SeekBar speed=new SeekBar(this);speed.setMax(49);speed.setProgress(Math.max(0,Math.min(49,Math.round((playbackSpeed-0.1f)*10f))));
+        TextView range=label("0.1x                         1.0x                         5.0x",10,MUTED,false);range.setGravity(Gravity.CENTER);
+        speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){
+                float next=(1+p)/10f;value.setText(String.format(Locale.ROOT,"%.1fx",next));
+                if(fromUser)animatePlaybackSpeed(next);
+            }
+        });
+        box.addView(value);box.addView(speed);box.addView(range);
+        new android.app.AlertDialog.Builder(this).setTitle("播放速度").setView(box)
+            .setPositiveButton("完成",(d,w)->getPreferences(0).edit().putFloat("playback_speed",playbackSpeed).apply())
+            .setNeutralButton("恢复 1.0x",(d,w)->{playbackSpeed=1f;applyPlaybackSpeed(1f);getPreferences(0).edit().putFloat("playback_speed",1f).apply();})
+            .setNegativeButton("关闭",null).show();
+    }
+    private void animatePlaybackSpeed(float target){
+        if(speedAnimator!=null)speedAnimator.cancel();
+        float from=playbackSpeed;playbackSpeed=target;
+        speedAnimator=android.animation.ValueAnimator.ofFloat(from,target);
+        speedAnimator.setDuration(180);
+        speedAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        speedAnimator.addUpdateListener(a->applyPlaybackSpeed((Float)a.getAnimatedValue()));
+        speedAnimator.start();
+    }
+    private void applyPlaybackSpeed(float speed){
+        if(player==null||Build.VERSION.SDK_INT<23)return;
+        try{PlaybackParams params=player.getPlaybackParams();params.setSpeed(Math.max(0.1f,Math.min(5f,speed)));player.setPlaybackParams(params);}catch(RuntimeException ignored){}
+    }
+    private String equalizerSummary(){
+        if(equalizer==null)return "5 段均衡器 · 播放时启用";
+        try{return equalizer.getNumberOfBands()+" 段 · "+(equalizer.getEnabled()?"已开启":"已关闭");}catch(Throwable e){return "设备音效不可用";}
+    }
+    private String eqBandKey(short band){return "eq_band_"+band;}
+    private void restoreEqualizerBands(){
+        if(equalizer==null)return;
+        try{for(short i=0;i<equalizer.getNumberOfBands();i++){
+            short min=equalizer.getBandLevelRange()[0],max=equalizer.getBandLevelRange()[1];
+            short level=(short)getPreferences(0).getInt(eqBandKey(i),0);
+            equalizer.setBandLevel(i,(short)Math.max(min,Math.min(max,level)));
+        }}catch(Throwable ignored){}
+    }
+    private void showEqualizerSettings(){
+        if(equalizer==null){
+            new android.app.AlertDialog.Builder(this).setTitle("均衡器（EQ）")
+                .setMessage("请先播放一首歌曲。当前设备或系统音频服务也可能不支持均衡器效果。")
+                .setPositiveButton("知道了",null).show();return;
+        }
+        final Equalizer eq=equalizer;
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(6),dp(18),dp(8));
+        CheckBox enabled=new CheckBox(this);enabled.setText("启用均衡器");enabled.setTextColor(TEXT);enabled.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        try{enabled.setChecked(eq.getEnabled());}catch(Throwable ignored){}
+        enabled.setOnCheckedChangeListener((button,on)->{try{eq.setEnabled(on);}catch(Throwable ignored){}});
+        box.addView(enabled);
+        short count=eq.getNumberOfBands();short[] range=eq.getBandLevelRange();
+        for(short band=0;band<count;band++){
+            final short bandIndex=band;
+            int frequency=0;try{frequency=eq.getCenterFreq(bandIndex)/1000;}catch(Throwable ignored){}
+            final int centerFrequency=frequency;
+            LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(0,dp(5),0,dp(3));
+            TextView caption=label((centerFrequency>0?centerFrequency+" Hz":"频段 "+(band+1))+" · 0.0 dB",12,TEXT,true);
+            SeekBar control=new SeekBar(this);control.setMax(range[1]-range[0]);
+            short initial=0;try{initial=eq.getBandLevel(bandIndex);}catch(Throwable ignored){}
+            control.setProgress(initial-range[0]);
+            control.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onStartTrackingTouch(SeekBar b){}
+                public void onStopTrackingTouch(SeekBar b){getPreferences(0).edit().putInt(eqBandKey(bandIndex),b.getProgress()+range[0]).apply();}
+                public void onProgressChanged(SeekBar b,int p,boolean fromUser){
+                    short target=(short)(p+range[0]);caption.setText((centerFrequency>0?centerFrequency+" Hz":"频段 "+(bandIndex+1))+" · "+String.format(Locale.ROOT,"%.1f dB",target/100f));
+                    if(fromUser)animateEqualizerBand(bandIndex,target);
+                }
+            });
+            row.addView(caption);row.addView(control);box.addView(row);
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("均衡器（EQ）").setView(box)
+            .setPositiveButton("完成",(d,w)->{for(short i=0;i<count;i++){try{getPreferences(0).edit().putInt(eqBandKey(i),eq.getBandLevel(i)).apply();}catch(Throwable ignored){}}})
+            .setNeutralButton("重置",(d,w)->{for(short i=0;i<count;i++)animateEqualizerBand(i,(short)0);})
+            .setNegativeButton("关闭",null).show();
+    }
+    private void animateEqualizerBand(short band,short target){
+        if(equalizer==null)return;
+        android.animation.ValueAnimator old=eqBandAnimators.get(band);if(old!=null)old.cancel();
+        short start=0;try{start=equalizer.getBandLevel(band);}catch(Throwable ignored){}
+        android.animation.ValueAnimator animator=android.animation.ValueAnimator.ofInt(start,target);
+        animator.setDuration(140);animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        animator.addUpdateListener(a->{if(equalizer!=null)try{equalizer.setBandLevel(band,((Integer)a.getAnimatedValue()).shortValue());}catch(Throwable ignored){}});
+        animator.start();eqBandAnimators.put(band,animator);
+    }
+
     private void showFolderSettings(){
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(18),dp(8),dp(18),dp(8));TextView note=label("可连续添加多个音乐目录；点击目录即可移除。",11,MUTED,false);note.setPadding(0,0,0,dp(10));box.addView(note);
         for(int n=0;n<selectedTrees.size();n++){final int at=n;TextView item=label("▣  "+selectedTrees.get(n).getLastPathSegment()+"     ×",13,TEXT,false);item.setPadding(dp(8),dp(11),dp(8),dp(11));item.setOnClickListener(v->{selectedTrees.remove(at);saveMusicFolders();scan();});box.addView(item);}
@@ -1756,6 +1857,7 @@ public class MainActivity extends Activity {
             candidate.setOnPreparedListener(mp->{
                 if(player!=mp)return;
                 try{
+                    applyPlaybackSpeed(playbackSpeed);
                     mp.start();
                     prepared=true;
                     setPlaybackIcon(play,true);
@@ -1779,6 +1881,7 @@ public class MainActivity extends Activity {
                 return true;
             });
             candidate.setDataSource(this,Uri.parse(t.uri));
+            try{equalizer=new Equalizer(0,candidate.getAudioSessionId());equalizer.setEnabled(true);restoreEqualizerBands();}catch(Throwable effectError){equalizer=null;}
             candidate.prepareAsync();
         }catch(Exception e){
             now.setText("无法打开音频文件："+(e.getMessage()==null?"文件不可访问或格式不受支持":e.getMessage()));
@@ -1994,6 +2097,14 @@ public class MainActivity extends Activity {
     private void previousTrack(){int previous=playbackQueue.getPreviousIndex();if(previous>=0)playTrack(previous);}
     private void nextTrack(){int next=playbackQueue.getNextIndex();if(next>=0)playTrack(next);}
     private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&player!=null)try{int d=player.getDuration(),p=player.getCurrentPosition();if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
-    private void release(){prepared=false;if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}
+    private void release(){
+        prepared=false;
+        if(speedAnimator!=null){speedAnimator.cancel();speedAnimator=null;}
+        for(android.animation.ValueAnimator animator:eqBandAnimators.values())if(animator!=null)animator.cancel();
+        eqBandAnimators.clear();
+        if(equalizer!=null){try{equalizer.setEnabled(false);equalizer.release();}catch(Throwable ignored){}equalizer=null;}
+        if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}
+        setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);
+    }
     @Override protected void onDestroy(){handler.removeCallbacks(ticker);release();super.onDestroy();}
 }
