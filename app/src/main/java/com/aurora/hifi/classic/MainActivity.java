@@ -268,7 +268,7 @@ public class MainActivity extends Activity {
         seek.setVisibility(View.GONE);
         time=label("0:00 / 0:00",9,MUTED,true);time.setVisibility(View.GONE);
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(7),dp(7),dp(7),dp(7));
-        glassNav=nav;nav.setBackground(glassSurface(30));
+        glassNav=nav;nav.setBackground(glassSurface(18));
         LinearLayout home=navItem("home",english?"Home":"首页",true);
         LinearLayout settingsTab=navItem("settings",english?"Settings":"设置",false);
         LinearLayout searchTab=navItem("search",english?"Search":"搜索",false);
@@ -867,10 +867,9 @@ public class MainActivity extends Activity {
                 expandedPage.animate().alpha(1f).setDuration(460)
                     .setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f)).start();
                 expandedArtworkSurface.animate().alpha(1f).setDuration(460).start();
-                expandedCover.animate().alpha(1f).setDuration(460).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
                 miniPlayerBar.animate().alpha(0f).setDuration(360)
                     .setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
-                morph.animate().translationX(dx).translationY(dy).scaleX(uniformScale).scaleY(uniformScale).alpha(0f)
+                morph.animate().translationX(dx).translationY(dy).scaleX(uniformScale).scaleY(uniformScale)
                     .setDuration(460).setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f))
                     .withEndAction(()->{
                         expandedCover.setAlpha(1f);
@@ -894,27 +893,49 @@ public class MainActivity extends Activity {
         playerTransition=true;
         if(currentTrackHiRes)animateHiResBadge(false);
         try{
-            int[] from=new int[2],to=new int[2],rootPos=new int[2];
-            expandedCover.getLocationOnScreen(from);cover.getLocationOnScreen(to);root.getLocationOnScreen(rootPos);
+            // Exact reverse of expandPlayer(): immersive artwork center -> mini-player bar center,
+            // with the same uniform scale, duration, easing curve and corner-radius path.
+            int[] from=new int[2],barPos=new int[2],rootPos=new int[2];
+            expandedArtworkFrame.getLocationOnScreen(from);
+            miniPlayerBar.getLocationOnScreen(barPos);
+            root.getLocationOnScreen(rootPos);
+            int endSize=Math.max(1,Math.min(miniPlayerBar.getHeight(),miniPlayerBar.getWidth()/3));
+            float startWidth=Math.max(1,expandedArtworkFrame.getWidth());
+            float uniformScale=endSize/startWidth;
+            float fromCenterX=from[0]+expandedArtworkFrame.getWidth()/2f;
+            float fromCenterY=from[1]+expandedArtworkFrame.getHeight()/2f;
+            float toCenterX=barPos[0]+miniPlayerBar.getWidth()/2f;
+            float toCenterY=barPos[1]+miniPlayerBar.getHeight()/2f;
             MorphCoverView moving=new MorphCoverView(this);
-            moving.setScaleType(ImageView.ScaleType.CENTER_CROP);moving.setImageDrawable(expandedCover.getDrawable());moving.setCornerRadius(0f);
-            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,expandedCover.getWidth()),Math.max(1,expandedCover.getHeight()));
+            moving.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            moving.setImageDrawable(expandedCover.getDrawable());
+            moving.setCornerRadius(0f);
+            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,expandedArtworkFrame.getWidth()),Math.max(1,expandedArtworkFrame.getHeight()));
             lp.leftMargin=from[0]-rootPos[0];lp.topMargin=from[1]-rootPos[1];root.addView(moving,lp);
+            moving.setPivotX(expandedArtworkFrame.getWidth()/2f);
+            moving.setPivotY(expandedArtworkFrame.getHeight()/2f);
             expandedCover.setAlpha(0f);
-            float sx=(float)cover.getWidth()/Math.max(1,expandedCover.getWidth());
-            float sy=(float)cover.getHeight()/Math.max(1,expandedCover.getHeight());
-            moving.setPivotX(0f);moving.setPivotY(0f);
-            moving.animate().translationX(to[0]-from[0]).translationY(to[1]-from[1]).scaleX(sx).scaleY(sy).alpha(0.15f)
-                .setDuration(460).setInterpolator(new android.view.animation.PathInterpolator(0.4f,0f,0.8f,0.3f))
+            miniPlayerBar.setAlpha(0f);
+            float dx=toCenterX-fromCenterX,dy=toCenterY-fromCenterY;
+            moving.animate().translationX(dx).translationY(dy).scaleX(uniformScale).scaleY(uniformScale)
+                .setDuration(460)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f))
                 .withEndAction(()->{
-                    root.removeView(moving);expandedCover.setAlpha(1f);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
+                    root.removeView(moving);
+                    expandedCover.setAlpha(1f);
+                    miniPlayerBar.setAlpha(1f);
+                    expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
                     setImmersivePlayerWindow(false);playerTransition=false;
                 }).start();
             android.animation.ValueAnimator corners=android.animation.ValueAnimator.ofFloat(0f,dp(9));
-            corners.setDuration(460);corners.addUpdateListener(a->moving.setCornerRadius((Float)a.getAnimatedValue()));corners.start();
-            expandedPage.animate().alpha(0.18f).setDuration(460).setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
+            corners.setDuration(460);
+            corners.setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f));
+            corners.addUpdateListener(a->moving.setCornerRadius((Float)a.getAnimatedValue()));
+            corners.start();
+            expandedPage.animate().alpha(0f).setDuration(460)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
         }catch(Exception e){
-            expandedCover.setAlpha(1f);
+            expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
             expandedPage.animate().alpha(0f).setDuration(300).withEndAction(()->{
                 expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);setImmersivePlayerWindow(false);playerTransition=false;
             }).start();
