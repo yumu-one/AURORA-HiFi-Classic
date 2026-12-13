@@ -1763,16 +1763,36 @@ public class MainActivity extends Activity {
     private void importLyrics(Uri uri){
         try{
             String source=LyricReader.read(this,uri);
-            List<LrcLine> parsed=LrcParser.parse(source);
+            String name=uri.getLastPathSegment();
+            String lower=name==null?"":name.toLowerCase(Locale.ROOT);
+            List<LrcLine> parsed=lower.endsWith(".json")?JsonLyricParser.parse(source):LrcParser.parse(source);
+            if(parsed.isEmpty()){
+                String message="未识别到有效歌词：请确认文件含有时间戳和歌词文本";
+                if(expandedLyricHint!=null)expandedLyricHint.setText(message);
+                Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+                return;
+            }
             if(index>=0&&index<playbackQueue.size()){
                 getPreferences(0).edit().putString(lyricPreferenceKey(playbackQueue.get(index)),source).apply();
             }
             lyrics.clear();lyrics.addAll(parsed);currentLyric=-1;
-            if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");
+            if(expandedLyricHint!=null)expandedLyricHint.setText("歌词已载入 · "+lyrics.size()+" 行");
             refreshExpandedLyrics();
-        }catch(Exception e){if(expandedLyricHint!=null)expandedLyricHint.setText("歌词读取失败："+(e.getMessage()==null?"文件编码或权限错误":e.getMessage()));}
+            Toast.makeText(this,"歌词导入成功 · "+lyrics.size()+" 行",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){
+            String message="歌词读取失败："+(e.getMessage()==null?"文件编码或权限错误":e.getMessage());
+            if(expandedLyricHint!=null)expandedLyricHint.setText(message);
+            Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+        }
     }
-    private void chooseLrc(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/*");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{startActivityForResult(i,REQ_LRC);}catch(Exception e){Toast.makeText(this,"当前系统不支持文件选择器",Toast.LENGTH_SHORT).show();}}
+    private void chooseLrc(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","application/json","application/octet-stream","text/*"});
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try{startActivityForResult(i,REQ_LRC);}catch(Exception e){Toast.makeText(this,"当前系统不支持文件选择器",Toast.LENGTH_SHORT).show();}
+    }
     @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(r==REQ_ALL_FILES){if(Build.VERSION.SDK_INT>=30&&Environment.isExternalStorageManager())scan();else status.setText("尚未授予所有文件访问权限");return;}if(r==REQ_FOLDER&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri tree=data.getData();try{getContentResolver().takePersistableUriPermission(tree,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception ignored){}boolean exists=false;for(Uri old:selectedTrees)if(old.equals(tree))exists=true;if(!exists)selectedTrees.add(tree);saveMusicFolders();scan();return;}if((r==REQ_LRC||r==REQ_BACKGROUND)&&result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}if(r==REQ_LRC){importLyrics(u);return;}if(r==REQ_BACKGROUND){try{Bitmap source=decodeBackgroundUri(u,2400,3600);if(source!=null)showCropEditor(source);else Toast.makeText(this,"图片格式无法读取，请换一张图片",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"图片读取失败，请检查文件是否可访问",Toast.LENGTH_SHORT).show();}return;}try{lyrics.clear();lyrics.addAll(LrcParser.parse(LyricReader.read(this,u)));if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.isEmpty()?"没有识别到有效的时间标签":"歌词已载入 · "+lyrics.size()+" 行");currentLyric=-1;refreshExpandedLyrics();}catch(Exception e){if(expandedLyricHint!=null)expandedLyricHint.setText("歌词读取失败");}}}
 
     /**
