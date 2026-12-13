@@ -43,7 +43,12 @@ public final class JsonLyricParser {
             Object time=firstValue(obj,TIME_KEYS);
             if(text!=null&&time!=null){
                 long ms=parseTime(time);
-                if(ms>=0&&!text.trim().isEmpty())out.add(new LrcLine(ms,text.trim()));
+                String translation=firstString(obj,new String[]{"translation","translatedText","translationText","trans"});
+                String phonetic=firstString(obj,new String[]{"transliteration","romanization","romaji","phonetic","pinyin","kana"});
+                StringBuilder stacked=new StringBuilder(text.trim());
+                if(translation!=null&&!translation.trim().isEmpty())stacked.append("\\n").append(translation.trim());
+                if(phonetic!=null&&!phonetic.trim().isEmpty())stacked.append("\\n").append(phonetic.trim());
+                if(ms>=0&&!text.trim().isEmpty())out.add(new LrcLine(ms,stacked.toString()));
             }
             // Common JSON wrappers: lyrics, lines, data, result, content.
             Iterator<String> keys=obj.keys();
