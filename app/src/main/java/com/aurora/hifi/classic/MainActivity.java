@@ -1941,19 +1941,19 @@ public class MainActivity extends Activity {
                     updateMediaSession(true);
                 });}
                 public void onPosition(long pos){handler.post(()->{
-                    if(usbPlayer!=candidate)return;
+                    if(usbPlayer!=holder[0])return;
                     time.setText(Track.formatTime((int)pos)+"  /  "+Track.formatTime((int)holder[0].getDuration()));
                     expandedTime.setText(Track.formatTime((int)pos));
-                    if(!seeking&&candidate.getDuration()>0){int v=(int)(pos*1000f/candidate.getDuration());seek.setProgress(v);expandedSeek.setProgress(v);}
+                    if(!seeking&&holder[0].getDuration()>0){int v=(int)(pos*1000f/holder[0].getDuration());seek.setProgress(v);expandedSeek.setProgress(v);}
                     int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=pos)a=i;else break;}
                     if(a>=0&&a!=currentLyric)updateLyricHighlight(a,true);
                 });}
                 public void onComplete(){handler.post(()->{
-                    if(usbPlayer!=candidate)return;
+                    if(usbPlayer!=holder[0])return;
                     updateMediaSession(false);int next=playbackQueue.getNextIndex();
                     if(next>=0)playTrack(next);else{prepared=false;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
                 });}
-                public void onError(String message){handler.post(()->{if(usbPlayer!=candidate)return;now.setText(message);release();});}
+                public void onError(String message){handler.post(()->{if(usbPlayer!=holder[0])return;now.setText(message);release();});}
             });
             usbPlayer=candidate;holder[0]=candidate;candidate.start();return;
         }
