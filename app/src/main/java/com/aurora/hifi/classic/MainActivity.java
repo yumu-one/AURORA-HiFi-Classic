@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
     private TextView miniHiResBadge, expandedHiResBadge;
     private boolean currentTrackHiRes=false;
     private FrameLayout usbExclusivePage;
-    private TextView usbWindowStatus, usbWindowDevice, usbWindowOutput, usbWindowError, usbWindowToggle;
+    private TextView usbWindowStatus, usbWindowDevice, usbWindowOutput, usbWindowError, usbWindowToggle, usbWindowTrack, usbWindowPlay;
     private LinearLayout usbWindowDeviceList;
     private android.media.AudioManager.AudioDeviceCallback usbDeviceCallback;
     private String usbLastError="";
@@ -1355,6 +1355,16 @@ public class MainActivity extends Activity {
         usbWindowOutput=label("输出参数将在成功打开独占流后显示",11,MUTED,false);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(5);statusCard.addView(usbWindowOutput,st);
         usbWindowError=label("",11,0xFFFF8A80,false);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(8);statusCard.addView(usbWindowError,st);
         content.addView(statusCard);
+        LinearLayout playbackCard=new LinearLayout(this);playbackCard.setOrientation(1);playbackCard.setPadding(dp(16),dp(14),dp(16),dp(12));playbackCard.setBackground(glassPanel(settingsGlassStrength));
+        TextView playingLabel=label("当前播放",11,MUTED,true);playbackCard.addView(playingLabel);
+        Track activeTrack=playbackQueue.getCurrentTrack();
+        usbWindowTrack=label(activeTrack==null?"尚未选择歌曲":(activeTrack.title==null?"未知曲目":activeTrack.title),14,TEXT,true);
+        LinearLayout.LayoutParams trackLp=new LinearLayout.LayoutParams(-1,-2);trackLp.topMargin=dp(7);playbackCard.addView(usbWindowTrack,trackLp);
+        LinearLayout transport=new LinearLayout(this);transport.setGravity(Gravity.CENTER);transport.setPadding(0,dp(8),0,0);
+        TextView prev=label("上一首",12,TEXT,true);prev.setGravity(Gravity.CENTER);transport.addView(prev,new LinearLayout.LayoutParams(0,dp(40),1));prev.setOnClickListener(v->previousTrack());
+        usbWindowPlay=label(usbPlayer!=null&&usbPlayer.isPlaying()?"暂停":"播放",12,TEXT,true);usbWindowPlay.setGravity(Gravity.CENTER);transport.addView(usbWindowPlay,new LinearLayout.LayoutParams(0,dp(40),1));usbWindowPlay.setOnClickListener(v->toggle());
+        TextView next=label("下一首",12,TEXT,true);next.setGravity(Gravity.CENTER);transport.addView(next,new LinearLayout.LayoutParams(0,dp(40),1));next.setOnClickListener(v->nextTrack());
+        playbackCard.addView(transport);LinearLayout.LayoutParams playbackLp=new LinearLayout.LayoutParams(-1,-2);playbackLp.topMargin=dp(12);content.addView(playbackCard,playbackLp);
         TextView deviceTitle=label("可用 USB 输出设备",16,TEXT,true);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(22);st.bottomMargin=dp(8);content.addView(deviceTitle,st);
         usbWindowDeviceList=new LinearLayout(this);usbWindowDeviceList.setOrientation(1);content.addView(usbWindowDeviceList);
         TextView infoTitle=label("工作方式",15,TEXT,true);st=new LinearLayout.LayoutParams(-1,-2);st.topMargin=dp(22);st.bottomMargin=dp(8);content.addView(infoTitle,st);
@@ -1433,7 +1443,7 @@ public class MainActivity extends Activity {
         if(usbExclusivePage==null||usbWindowStatus==null)return;
         boolean active=usbPlayer!=null&&usbPlayer.isExclusiveOpen();
         boolean supported=UsbExclusiveAudio.isSupported();
-        usbWindowStatus.setText(active?"EXCLUSIVE · 正在输出":(usbExclusiveEnabled?"已启用 · 等待独占流验证":"未启用"));
+        usbWindowStatus.setText(active?(usbPlayer.isPlaying()?"EXCLUSIVE · 正在输出":"EXCLUSIVE · 已暂停"):(usbExclusiveEnabled?"已启用 · 等待独占流验证":"未启用"));
         usbWindowStatus.setTextColor(active?0xFF7DDEA2:TEXT);
         String deviceName="未选择 USB DAC";
         if(usbDeviceId>=0){
@@ -1448,6 +1458,8 @@ public class MainActivity extends Activity {
         else usbWindowOutput.setText("未建立音频流 · 采样率/声道将在播放时协商并核验");
         usbWindowError.setText(usbLastError);
         if(usbWindowToggle!=null)usbWindowToggle.setText(usbExclusiveEnabled?"关闭独占输出":"启用独占输出");
+        if(usbWindowTrack!=null){Track t=playbackQueue.getCurrentTrack();usbWindowTrack.setText(t==null?"尚未选择歌曲":(t.title==null?"未知曲目":t.title));}
+        if(usbWindowPlay!=null)usbWindowPlay.setText(usbPlayer!=null&&usbPlayer.isPlaying()?"暂停":"播放");
         if(usbWindowDeviceList!=null&&usbWindowDeviceList.getChildCount()>0){}
     }
 
