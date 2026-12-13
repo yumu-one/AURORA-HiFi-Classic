@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     private int TEXT=0xFFFFFFFF, MUTED=0xFFFFFFFF, ACCENT=0xFFFFFFFF;
     private boolean english=false, seeking=false, prepared=false;
     private int palette=0, themeMode=0, index=-1, currentLyric=-1, blurAmount=16;
-    private int lyricFontSize=15, currentLyricFontSize=21;
+    private int lyricFontSize=15, currentLyricFontSize=21, lyricBlurStrength=4;
     private final List<Track> tracks=new ArrayList<Track>();
     private final PlaybackQueue playbackQueue=new PlaybackQueue();
     private final List<LrcLine> lyrics=new ArrayList<LrcLine>();
@@ -641,14 +641,16 @@ public class MainActivity extends Activity {
         lyricsViewport.setClipToPadding(false);lyricsViewport.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout holder=new LinearLayout(this);holder.setGravity(Gravity.TOP|Gravity.START);holder.setOrientation(1);
         // The active line is anchored at a fixed upper-left focus point; the list moves beneath it.
-        int focusY=dp(184);
+        int screenFocusY=(int)(getResources().getDisplayMetrics().heightPixels*0.30f);
+        int lineStep=dp(Math.max(38,currentLyricFontSize+22));
+        int focusY=Math.max(dp(12),screenFocusY-dp(88)-lineStep);
         holder.setPadding(dp(26),focusY,dp(22),dp(260));
         expandedLyricColumn=new LinearLayout(this);expandedLyricColumn.setOrientation(1);expandedLyricColumn.setGravity(Gravity.START);
         holder.addView(expandedLyricColumn,new LinearLayout.LayoutParams(-1,-2));
         lyricsViewport.addView(holder);
         fadeViewport.addView(lyricsViewport,new FrameLayout.LayoutParams(-1,-1));
-        FrameLayout.LayoutParams viewportLp=new FrameLayout.LayoutParams(-1,-1);
-        viewportLp.topMargin=dp(88);
+        FrameLayout.LayoutParams viewportLp=new FrameLayout.LayoutParams(-1,dp(Math.max(132,(currentLyricFontSize+22)*3)));
+        viewportLp.topMargin=dp(88)+Math.max(dp(8),(int)(getResources().getDisplayMetrics().heightPixels*0.30f)-dp(88)-dp((currentLyricFontSize+22)*2));
         lyricLayer.addView(fadeViewport,viewportLp);
         expandedPage.addView(lyricLayer,new FrameLayout.LayoutParams(-1,-1));
         if(expandedFooter!=null)expandedFooter.bringToFront();
@@ -977,7 +979,7 @@ public class MainActivity extends Activity {
         if(expandedSubMode!=1||expandedLyricColumn==null)return;
         expandedLyricColumn.removeAllViews();expandedLyricViews.clear();
         if(lyrics.isEmpty()){TextView empty=label("暂无同步歌词\n导入同名 .lrc 文件或手动载入",13,MUTED,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(30),0,dp(30));expandedLyricColumn.addView(empty);return;}
-        for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);line.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);line.setPadding(dp(8),dp(11),dp(8),dp(11));expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
+        for(int i=0;i<lyrics.size();i++){final int n=i;TextView line=label(lyrics.get(i).text,15,0xFF9DA5AE,false);line.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);line.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);line.setPadding(dp(8),dp(7),dp(8),dp(7));line.setMaxLines(3);line.setEllipsize(android.text.TextUtils.TruncateAt.END);line.setIncludeFontPadding(true);line.getPaint().setSubpixelText(true);line.getPaint().setAntiAlias(true);line.setOnClickListener(v->{if(player!=null&&prepared){long target=Math.max(0,Math.min((long)player.getDuration(),lyrics.get(n).timeMs));player.seekTo((int)target);if(seek!=null&&player.getDuration()>0)seek.setProgress((int)(target*1000L/player.getDuration()));if(expandedSeek!=null&&player.getDuration()>0)expandedSeek.setProgress((int)(target*1000L/player.getDuration()));}});expandedLyricColumn.addView(line,new LinearLayout.LayoutParams(-1,-2));expandedLyricViews.add(line);}
         int active=currentLyric;currentLyric=-1;updateLyricHighlight(active,false);
         for(TextView line:expandedLyricViews){line.setAlpha(0f);line.setTranslationY(dp(8));line.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
     }
@@ -1007,13 +1009,13 @@ public class MainActivity extends Activity {
             v.setTextSize(selected?currentLyricFontSize:lyricFontSize);
             v.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);
             v.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-            float blurRadius=selected?0f:Math.min(7.0f,0.8f+distance*0.9f);
-            v.getPaint().setMaskFilter(selected?null:new BlurMaskFilter(dp(blurRadius),BlurMaskFilter.Blur.NORMAL));
+            float blurRadius=selected?0f:Math.min(12.0f,lyricBlurStrength*(0.45f+distance*0.28f));
+            v.getPaint().setMaskFilter(selected||lyricBlurStrength<=0?null:new BlurMaskFilter(dp(blurRadius),BlurMaskFilter.Blur.NORMAL));
             v.invalidate();
         }
         if(scroll&&active>=0&&active<expandedLyricViews.size()&&lyricScroll!=null){
             final View target=expandedLyricViews.get(active);
-            final int focusY=dp(184);
+            final int focusY=dp(Math.max(38,currentLyricFontSize+22));
             lyricScroll.post(()->lyricScroll.smoothScrollTo(0,Math.max(0,target.getTop()-focusY)));
         }
     }
@@ -1045,6 +1047,13 @@ public class MainActivity extends Activity {
         currentSize.setProgress(Math.max(0,Math.min(26,currentLyricFontSize-14)));
         TextView currentPreview=label("当前播放歌词示例  /  Current line",currentLyricFontSize,ACCENT,true);
         currentPreview.setPadding(0,dp(4),0,dp(8));
+        TextView blurLabel=label("非当前歌词模糊 · "+lyricBlurStrength,13,TEXT,true);
+        SeekBar blurSeek=new SeekBar(this);blurSeek.setMax(12);blurSeek.setProgress(lyricBlurStrength);
+        blurSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+            public void onProgressChanged(SeekBar b,int p,boolean fromUser){lyricBlurStrength=p;blurLabel.setText("非当前歌词模糊 · "+p);if(fromUser&&expandedSubMode==1)updateLyricHighlight(currentLyric,false);}
+        });
         currentSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar b){}
             public void onStopTrackingTouch(SeekBar b){}
@@ -1061,6 +1070,7 @@ public class MainActivity extends Activity {
         panel.addView(currentLabel);
         panel.addView(currentSize);
         panel.addView(currentPreview);
+        panel.addView(blurLabel);panel.addView(blurSeek);
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
             .setTitle("歌词字号")
             .setView(panel)
@@ -1091,6 +1101,7 @@ public class MainActivity extends Activity {
                 getPreferences(0).edit()
                     .putInt("lyric_font_size",15)
                     .putInt("current_lyric_font_size",21)
+                    .putInt("lyric_blur_strength",4)
                     .apply();
                 refreshLyricFontSizes();
             });
