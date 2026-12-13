@@ -1434,7 +1434,7 @@ public class MainActivity extends Activity {
                 refreshUsbExclusiveWindow();
             }
         };
-        IntentFilter filter=new IntentFilter(ACTION_USB_PERMISSION);
+        android.content.IntentFilter filter=new android.content.IntentFilter(ACTION_USB_PERMISSION);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(usbPermissionReceiver,filter,android.content.Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(usbPermissionReceiver,filter);
     }
