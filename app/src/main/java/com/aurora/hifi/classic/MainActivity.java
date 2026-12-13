@@ -832,23 +832,60 @@ public class MainActivity extends Activity {
     private void expandPlayer(){
         if(expandedPage==null||expandedPage.getVisibility()==View.VISIBLE||playerTransition)return;
         playerTransition=true;setImmersivePlayerWindow(true);refreshExpandedLyrics();expandedPage.setVisibility(View.VISIBLE);
-        expandedPage.setAlpha(1f);
+        expandedPage.setAlpha(0f);
+        expandedArtworkSurface.setAlpha(0f);
+        // The mini-player bar dissolves into the immersive backdrop while the artwork
+        // grows from the visual center of the entire bar. The artwork overlay is scaled
+        // uniformly so its aspect ratio is never distorted.
+        miniPlayerBar.setAlpha(1f);
         cover.post(()->{
             try{
                 if(currentTrackHiRes)animateHiResBadge(true);
-                int[] a=new int[2],b=new int[2];cover.getLocationOnScreen(a);expandedCover.getLocationOnScreen(b);
-                int[] rootPos=new int[2];root.getLocationOnScreen(rootPos);
-                transitionCover=new MorphCoverView(this);transitionCover.setScaleType(ImageView.ScaleType.CENTER_CROP);transitionCover.setImageDrawable(cover.getDrawable());transitionCover.setCornerRadius(dp(9));
-                FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(cover.getWidth(),cover.getHeight());
-                lp.leftMargin=a[0]-rootPos[0];lp.topMargin=a[1]-rootPos[1];root.addView(transitionCover,lp);
+                int[] barPos=new int[2],rootPos=new int[2],targetPos=new int[2];
+                miniPlayerBar.getLocationOnScreen(barPos);
+                root.getLocationOnScreen(rootPos);
+                expandedArtworkFrame.getLocationOnScreen(targetPos);
+                int startSize=Math.max(1,Math.min(miniPlayerBar.getHeight(),miniPlayerBar.getWidth()/3));
+                int centerX=barPos[0]+miniPlayerBar.getWidth()/2;
+                int centerY=barPos[1]+miniPlayerBar.getHeight()/2;
+                MorphCoverView morph=new MorphCoverView(this);
+                morph.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                morph.setImageDrawable(cover.getDrawable());
+                morph.setCornerRadius(dp(9));
+                FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(startSize,startSize);
+                lp.leftMargin=centerX-rootPos[0]-startSize/2;
+                lp.topMargin=centerY-rootPos[1]-startSize/2;
+                root.addView(morph,lp);
+                morph.setPivotX(startSize/2f);morph.setPivotY(startSize/2f);
                 expandedCover.setAlpha(0f);
-                transitionCover.setPivotX(0);transitionCover.setPivotY(0);
-                float sx=(float)expandedCover.getWidth()/Math.max(1,cover.getWidth()),sy=(float)expandedCover.getHeight()/Math.max(1,cover.getHeight());
-                transitionCover.animate().translationX(b[0]-a[0]).translationY(b[1]-a[1]).scaleX(sx).scaleY(sy)
+                float targetWidth=Math.max(1,expandedArtworkFrame.getWidth());
+                float uniformScale=targetWidth/startSize;
+                float targetCenterX=targetPos[0]+expandedArtworkFrame.getWidth()/2f;
+                float targetCenterY=targetPos[1]+expandedArtworkFrame.getHeight()/2f;
+                float dx=targetCenterX-centerX;
+                float dy=targetCenterY-centerY;
+                expandedPage.animate().alpha(1f).setDuration(460)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f)).start();
+                expandedArtworkSurface.animate().alpha(1f).setDuration(460).start();
+                miniPlayerBar.animate().alpha(0f).setDuration(360)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
+                morph.animate().translationX(dx).translationY(dy).scaleX(uniformScale).scaleY(uniformScale).alpha(0f)
                     .setDuration(460).setInterpolator(new android.view.animation.PathInterpolator(0.18f,0.72f,0.22f,1f))
-                    .withEndAction(()->{expandedCover.setAlpha(1f);root.removeView(transitionCover);transitionCover=null;playerTransition=false;}).start();
-                android.animation.ValueAnimator corners=android.animation.ValueAnimator.ofFloat(dp(9),0f);corners.setDuration(460);corners.addUpdateListener(animation->{if(transitionCover!=null)transitionCover.setCornerRadius((Float)animation.getAnimatedValue());});corners.start();
-            }catch(Exception e){expandedPage.setAlpha(0f);expandedPage.animate().alpha(1f).setDuration(260).withEndAction(()->playerTransition=false).start();}
+                    .withEndAction(()->{
+                        expandedCover.setAlpha(1f);
+                        root.removeView(morph);
+                        miniPlayerBar.setAlpha(1f);
+                        playerTransition=false;
+                    }).start();
+                android.animation.ValueAnimator corners=android.animation.ValueAnimator.ofFloat(dp(9),0f);
+                corners.setDuration(460);
+                corners.addUpdateListener(animation->morph.setCornerRadius((Float)animation.getAnimatedValue()));
+                corners.start();
+            }catch(Exception e){
+                expandedPage.animate().alpha(1f).setDuration(300).withEndAction(()->{
+                    expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);playerTransition=false;
+                }).start();
+            }
         });
     }
     private void collapsePlayer(){
