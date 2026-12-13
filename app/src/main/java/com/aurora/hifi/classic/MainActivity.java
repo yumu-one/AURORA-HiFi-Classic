@@ -169,6 +169,7 @@ public class MainActivity extends Activity {
 
     private MorphCoverView transitionCover;
     private Bitmap currentArtworkBackdrop;
+    private int rawArtworkAccent=0xFFD4DCE4;
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -1157,7 +1158,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams previewLp=new LinearLayout.LayoutParams(-1,dp(48));previewLp.topMargin=dp(8);content.addView(preview,previewLp);
         final int[] previewColor={defaultAccent};
         Runnable updatePreview=()->{
-            int base=transformArtworkColor(defaultAccent,selected[0]);
+            int base=transformArtworkColor(rawArtworkAccent,selected[0]);
             previewColor[0]=blendColor(base,Color.WHITE,white[0]/100f);
             preview.setBackground(shape(previewColor[0],dp(14),0x55777777,1));
             amount.setText("与白色混合 · "+white[0]+"%");
@@ -1879,7 +1880,9 @@ public class MainActivity extends Activity {
         int skinStyle=getPreferences(0).getInt("artwork_skin_style",0);
         int whiteMix=getPreferences(0).getInt("artwork_skin_white",18);
         int extracted=skinEnabled?transformArtworkColor(extractArtworkColor(bitmap),skinStyle):defaultAccent;
-        ACCENT=blendColor(extracted,Color.WHITE,whiteMix/100f);
+        rawArtworkAccent=skinEnabled?extractArtworkColor(bitmap):defaultAccent;
+        extracted=skinEnabled?transformArtworkColor(rawArtworkAccent,skinStyle):defaultAccent;
+        ACCENT=skinEnabled?blendColor(extracted,Color.WHITE,whiteMix/100f):defaultAccent;
         PANEL=blendColor(isDarkTheme()?0xFF1A1E23:0xFFE5E9ED,ACCENT,isDarkTheme()?0.12f:0.08f);
         PANEL2=blendColor(isDarkTheme()?0xFF252B32:0xFFD8DEE4,ACCENT,isDarkTheme()?0.20f:0.12f);
         // Keep typography neutral and naturally white; artwork color is reserved for icon accents.
