@@ -1133,7 +1133,7 @@ public class MainActivity extends Activity {
             .setPositiveButton(enabled?"关闭":"开启",(d,w)->{
                 boolean next=!enabled;getPreferences(0).edit().putBoolean("artwork_skin",next).apply();
                 if(!next){ACCENT=defaultAccent;PANEL=isDarkTheme()?0xFF1A1E23:0xFFE5E9ED;PANEL2=isDarkTheme()?0xFF252B32:0xFFD8DEE4;}
-                else if(cover!=null&&cover.getDrawable()!=null)loadCover(index>=0&&index<tracks.size()?tracks.get(index):null);
+                else if(index>=0&&index<tracks.size())loadCover(tracks.get(index));
                 recreate();
             }).setNegativeButton("取消",null).show();
     }
@@ -1802,8 +1802,8 @@ public class MainActivity extends Activity {
         PANEL=blendColor(isDarkTheme()?0xFF1A1E23:0xFFE5E9ED,ACCENT,isDarkTheme()?0.12f:0.08f);
         PANEL2=blendColor(isDarkTheme()?0xFF252B32:0xFFD8DEE4,ACCENT,isDarkTheme()?0.20f:0.12f);
         // Keep typography neutral and naturally white; artwork color is reserved for icon accents.
-        final int titleInk=0xFFFFFFFF;
-        final int secondaryInk=0xFFFFFFFF;
+        final int titleInk=isDarkTheme()?0xFFFFFFFF:0xFF171B20;
+        final int secondaryInk=isDarkTheme()?0xFFD5D9DE:0xFF454D56;
         if(root!=null)root.setBackgroundColor(BG);
         if(play!=null){play.setBackgroundColor(Color.TRANSPARENT);play.setTextColor(Color.WHITE);}
         if(expandedPlay!=null){expandedPlay.setBackgroundColor(Color.TRANSPARENT);expandedPlay.setTextColor(Color.WHITE);}
