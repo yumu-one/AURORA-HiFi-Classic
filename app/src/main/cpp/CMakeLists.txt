@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(aurora_usb_audio LANGUAGES CXX)
+add_library(aurora_usb_audio SHARED usb_audio.cpp)
+find_library(log-lib log)
+find_library(android-lib android)
+find_library(aaudio-lib aaudio)
+target_compile_features(aurora_usb_audio PRIVATE cxx_std_17)
+target_link_libraries(aurora_usb_audio PRIVATE ${aaudio-lib} ${log-lib} ${android-lib})
