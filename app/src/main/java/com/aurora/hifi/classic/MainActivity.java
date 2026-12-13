@@ -530,7 +530,8 @@ public class MainActivity extends Activity {
         // Keep the upper artwork area clean: no Now Playing label, collapse chevron, or overflow button.
         int artworkHeight=Math.max(dp(420),(int)(getResources().getDisplayMetrics().heightPixels*0.61f));
         expandedArtworkBaseHeight=artworkHeight;
-        expandedArtworkMaxHeight=getResources().getDisplayMetrics().heightPixels;
+        // Keep album artwork in its original cropped hero region; only the backdrop fills the screen.
+        expandedArtworkMaxHeight=artworkHeight;
         expandedContent.addView(artworkFrame,new LinearLayout.LayoutParams(-1,artworkHeight));
         LinearLayout songInfo=new LinearLayout(this);songInfo.setGravity(Gravity.CENTER_VERTICAL);songInfo.setPadding(dp(4),dp(2),dp(4),dp(6));
         LinearLayout songMeta=new LinearLayout(this);songMeta.setOrientation(1);
@@ -615,11 +616,8 @@ public class MainActivity extends Activity {
     }
     private void applyArtworkZoom(float progress){
         artworkZoomProgress=Math.max(0f,Math.min(1f,progress));
-        if(expandedArtworkFrame!=null){
-            int h=(int)(expandedArtworkBaseHeight+(expandedArtworkMaxHeight-expandedArtworkBaseHeight)*artworkZoomProgress);
-            android.view.ViewGroup.LayoutParams lp=expandedArtworkFrame.getLayoutParams();
-            if(lp!=null&&lp.height!=h){lp.height=h;expandedArtworkFrame.setLayoutParams(lp);}
-        }
+        // Keep the artwork in its original cropped display region during immersion.
+        // Only the separate backdrop/surface transitions; never stretch the cover to full screen.
         // Never replace or tint a custom user background during the cover morph.
         if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(backgroundUri==null?artworkZoomProgress:0f);
     }
