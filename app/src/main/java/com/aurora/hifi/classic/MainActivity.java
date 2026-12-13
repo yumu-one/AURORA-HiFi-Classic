@@ -2265,7 +2265,7 @@ public class MainActivity extends Activity {
             if(track==null)return;
             boolean trackChanged=!track.uri.equals(lastMediaMetadataUri);
             if(nowMs-lastMediaNotificationUpdate<900L&&!trackChanged){
-                long p=prepared&&player!=null?player.getCurrentPosition():0L;
+                long p=prepared?(usbPlayer!=null?usbPlayer.getPosition():(player!=null?player.getCurrentPosition():0L)):0L;
                 mediaSession.setPlaybackState(new PlaybackState.Builder()
                     .setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO)
                     .setState(playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING),p,playing?playbackSpeed:0f,nowMs).build());
@@ -2283,7 +2283,7 @@ public class MainActivity extends Activity {
             long actions=PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|
                 PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO;
             int state=playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING);
-            long position=prepared&&player!=null?player.getCurrentPosition():0L;
+            long position=prepared?(usbPlayer!=null?usbPlayer.getPosition():(player!=null?player.getCurrentPosition():0L)):0L;
             float speed=playing?playbackSpeed:0f;
             mediaSession.setPlaybackState(new PlaybackState.Builder().setActions(actions)
                 .setState(state,position,speed,SystemClock.elapsedRealtime()).build());
