@@ -48,6 +48,7 @@ public final class UsbExclusiveAudio {
     public static int actualDeviceId() { return nativeGetDeviceId(); }
     public static int actualSampleRate() { return nativeGetSampleRate(); }
     public static int actualChannels() { return nativeGetChannelCount(); }
+    public static int pendingBytes() { return nativePendingBytes(); }
 
     private static native int nativeOpen(int deviceId, int sampleRate, int channels);
     private static native int nativeWrite(byte[] data, int offset, int length);
@@ -57,4 +58,5 @@ public final class UsbExclusiveAudio {
     private static native int nativeGetDeviceId();
     private static native int nativeGetSampleRate();
     private static native int nativeGetChannelCount();
+    private static native int nativePendingBytes();
 }
