@@ -1401,7 +1401,7 @@ public class MainActivity extends Activity {
             updateUsbExclusiveWindow();
         });
         if(Build.VERSION.SDK_INT>=23){
-            usbDeviceCallback=new android.media.AudioManager.AudioDeviceCallback(){
+            usbDeviceCallback=new android.media.AudioDeviceCallback(){
                 @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] added){refreshUsbExclusiveWindow();}
                 @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] removed){refreshUsbExclusiveWindow();}
             };
