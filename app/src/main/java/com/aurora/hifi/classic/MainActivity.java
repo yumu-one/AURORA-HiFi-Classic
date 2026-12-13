@@ -1126,16 +1126,81 @@ public class MainActivity extends Activity {
                 d.dismiss();recreate();
             }).setNegativeButton("取消",null).show();
     }
-    private void showArtworkSkinSettings(){
+    private String getArtworkSkinSummary(){
         boolean enabled=getPreferences(0).getBoolean("artwork_skin",true);
-        new android.app.AlertDialog.Builder(this).setTitle("封面提取颜色皮肤")
-            .setMessage("从当前歌曲封面提取主色，用作播放器强调色与模块色调。")
-            .setPositiveButton(enabled?"关闭":"开启",(d,w)->{
-                boolean next=!enabled;getPreferences(0).edit().putBoolean("artwork_skin",next).apply();
-                if(!next){ACCENT=defaultAccent;PANEL=isDarkTheme()?0xFF1A1E23:0xFFE5E9ED;PANEL2=isDarkTheme()?0xFF252B32:0xFFD8DEE4;}
-                else if(index>=0&&index<tracks.size())loadCover(tracks.get(index));
-                recreate();
-            }).setNegativeButton("取消",null).show();
+        String[] names={"自然","鲜艳","柔和","明亮","冷调","暖调"};
+        int style=getPreferences(0).getInt("artwork_skin_style",0);
+        int white=getPreferences(0).getInt("artwork_skin_white",18);
+        return (enabled?"已开启 · ":"已关闭 · ")+names[Math.max(0,Math.min(names.length-1,style))]+" · 混白 "+white+"%";
+    }
+    private void showArtworkSkinSettings(){
+        final android.content.SharedPreferences prefs=getPreferences(0);
+        final String[] names={"自然","鲜艳","柔和","明亮","冷调","暖调"};
+        final int[] selected={Math.max(0,Math.min(names.length-1,prefs.getInt("artwork_skin_style",0)))};
+        final int[] white={Math.max(0,Math.min(100,prefs.getInt("artwork_skin_white",18)))};
+        final boolean[] enabled={prefs.getBoolean("artwork_skin",true)};
+        LinearLayout content=new LinearLayout(this);content.setOrientation(1);
+        content.setPadding(dp(22),dp(8),dp(22),dp(4));
+        TextView intro=label("选择封面颜色的提取风格，再调整它与白色的混合比例。",13,MUTED,false);
+        intro.setPadding(0,0,0,dp(12));content.addView(intro);
+        RadioGroup styles=new RadioGroup(this);styles.setOrientation(1);
+        for(int i=0;i<names.length;i++){
+            RadioButton option=new RadioButton(this);option.setText(names[i]);option.setTextColor(TEXT);
+            option.setTextSize(14);option.setId(0x5300+i);styles.addView(option);
+        }
+        styles.check(0x5300+selected[0]);content.addView(styles);
+        TextView amount=label("与白色混合 · "+white[0]+"%",13,TEXT,true);
+        amount.setPadding(0,dp(14),0,dp(2));content.addView(amount);
+        SeekBar mix=new SeekBar(this);mix.setMax(100);mix.setProgress(white[0]);content.addView(mix);
+        TextView preview=label("颜色预览",13,Color.WHITE,true);preview.setGravity(Gravity.CENTER);
+        preview.setPadding(dp(12),dp(12),dp(12),dp(12));
+        LinearLayout.LayoutParams previewLp=new LinearLayout.LayoutParams(-1,dp(48));previewLp.topMargin=dp(8);content.addView(preview,previewLp);
+        final int[] previewColor={defaultAccent};
+        Runnable updatePreview=()->{
+            int base=transformArtworkColor(defaultAccent,selected[0]);
+            previewColor[0]=blendColor(base,Color.WHITE,white[0]/100f);
+            preview.setBackground(shape(previewColor[0],dp(14),0x55777777,1));
+            amount.setText("与白色混合 · "+white[0]+"%");
+        };
+        styles.setOnCheckedChangeListener((group,id)->{if(id>=0x5300&&id<0x5300+names.length){selected[0]=id-0x5300;updatePreview.run();}});
+        mix.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int value,boolean fromUser){white[0]=value;updatePreview.run();}
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+        });
+        updatePreview.run();
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("封面提取颜色皮肤").setView(content)
+            .setNeutralButton(enabled[0]?"关闭皮肤":"开启皮肤",(d,w)->{
+                boolean next=!enabled[0];prefs.edit().putBoolean("artwork_skin",next).apply();
+                if(next&&index>=0&&index<tracks.size())loadCover(tracks.get(index));
+                else{ACCENT=defaultAccent;applyPalette();}
+                refreshArtworkSkinSettingRow();
+            })
+            .setNegativeButton("取消",null).setPositiveButton("应用",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(button->{
+            prefs.edit().putInt("artwork_skin_style",selected[0])
+                .putInt("artwork_skin_white",white[0]).apply();
+            if(index>=0&&index<tracks.size())loadCover(tracks.get(index));
+            else{ACCENT=blendColor(transformArtworkColor(defaultAccent,selected[0]),Color.WHITE,white[0]/100f);applyPalette();}
+            dialog.dismiss();refreshArtworkSkinSettingRow();
+        }));
+        dialog.show();
+    }
+    private void refreshArtworkSkinSettingRow(){
+        if(settingsPage instanceof android.view.ViewGroup){
+            refreshSettingRowText((android.view.ViewGroup)settingsPage,"封面提取颜色皮肤",getArtworkSkinSummary());
+        }
+    }
+    private void refreshSettingRowText(android.view.ViewGroup group,String title,String value){
+        for(int i=0;i<group.getChildCount();i++){
+            View child=group.getChildAt(i);
+            if(child instanceof android.view.ViewGroup)refreshSettingRowText((android.view.ViewGroup)child,title,value);
+            if(child instanceof TextView&&title.contentEquals(((TextView)child).getText())){
+                if(i+1<group.getChildCount()&&group.getChildAt(i+1) instanceof TextView)
+                    ((TextView)group.getChildAt(i+1)).setText(value);
+            }
+        }
     }
     private void showSettings(){
         if(root==null||settingsOpen)return;
@@ -1165,7 +1230,7 @@ public class MainActivity extends Activity {
         panel.setBackground(glassPanel(settingsGlassStrength));
         glassSettingsPanel=panel;
         addSettingRow(panel,"外观模式",themeMode==0?"跟随系统":(themeMode==1?"浅色模式":"深色模式"),()->showAppearanceSettings());
-        addSettingRow(panel,"封面提取颜色皮肤",getPreferences(0).getBoolean("artwork_skin",true)?"已开启 · 使用当前封面主色":"已关闭",()->showArtworkSkinSettings());
+        addSettingRow(panel,"封面提取颜色皮肤",getArtworkSkinSummary(),()->showArtworkSkinSettings());
         addSettingRow(panel,english?"Language":"语言","简体中文 / English",()->showLanguageSettings());
         addSettingRow(panel,english?"Background image":"播放器背景图",backgroundUri==null?"未设置":"已设置自定义图片",()->chooseBackground());
         addSettingRow(panel,english?"Crop / reposition":"重新裁剪背景","拖动调整位置 · 双指缩放",()->recropBackground());
@@ -1790,6 +1855,18 @@ public class MainActivity extends Activity {
         hsv[0]=hue;hsv[1]=Math.min(0.88f,sat/100f);hsv[2]=Math.min(0.92f,val/100f);
         return 0xFF000000|(Color.HSVToColor(hsv)&0x00FFFFFF);
     }
+    private int transformArtworkColor(int color,int style){
+        float[] hsv=new float[3];Color.colorToHSV(color,hsv);
+        switch(style){
+            case 1: hsv[1]=Math.min(1f,hsv[1]*1.28f);hsv[2]=Math.min(1f,hsv[2]*1.04f);break;
+            case 2: hsv[1]*=0.62f;hsv[2]=Math.min(1f,hsv[2]*1.06f);break;
+            case 3: hsv[1]*=0.78f;hsv[2]=Math.min(1f,hsv[2]*1.24f);break;
+            case 4: hsv[0]=(hsv[0]+345f)%360f;hsv[1]=Math.min(1f,hsv[1]*1.06f);break;
+            case 5: hsv[0]=(hsv[0]+15f)%360f;hsv[1]=Math.min(1f,hsv[1]*1.06f);break;
+            default: break;
+        }
+        return Color.HSVToColor(hsv);
+    }
     private int blendColor(int base,int tint,float amount){
         return Color.rgb((int)(Color.red(base)*(1-amount)+Color.red(tint)*amount),
             (int)(Color.green(base)*(1-amount)+Color.green(tint)*amount),
@@ -1798,7 +1875,11 @@ public class MainActivity extends Activity {
     private void applyArtworkPalette(Bitmap bitmap){
         // Artwork supplies the accent for playback content in every color profile;
         // the selected profile still controls the page background and surfaces.
-        ACCENT=getPreferences(0).getBoolean("artwork_skin",true)?extractArtworkColor(bitmap):defaultAccent;
+        boolean skinEnabled=getPreferences(0).getBoolean("artwork_skin",true);
+        int skinStyle=getPreferences(0).getInt("artwork_skin_style",0);
+        int whiteMix=getPreferences(0).getInt("artwork_skin_white",18);
+        int extracted=skinEnabled?transformArtworkColor(extractArtworkColor(bitmap),skinStyle):defaultAccent;
+        ACCENT=blendColor(extracted,Color.WHITE,whiteMix/100f);
         PANEL=blendColor(isDarkTheme()?0xFF1A1E23:0xFFE5E9ED,ACCENT,isDarkTheme()?0.12f:0.08f);
         PANEL2=blendColor(isDarkTheme()?0xFF252B32:0xFFD8DEE4,ACCENT,isDarkTheme()?0.20f:0.12f);
         // Keep typography neutral and naturally white; artwork color is reserved for icon accents.
