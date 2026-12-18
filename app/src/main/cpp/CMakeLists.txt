@@ -3,6 +3,7 @@ project(aurora_usb_audio LANGUAGES CXX)
 add_library(aurora_usb_audio SHARED usb_audio.cpp)
 find_library(log-lib log)
 find_library(android-lib android)
+find_library(opensles-lib OpenSLES)
 
 # AAudio is an API 26 system library. Keep the app's minSdk at 24 for the
 # MediaPlayer fallback, but link against the NDK's API-26 stub explicitly.
@@ -31,4 +32,4 @@ target_link_options(aurora_usb_audio PRIVATE "--target=${ANDROID_TRIPLE}26")
 # The app remains installable on API 24, but this shared library is only loaded
 # by Java on API 26+. Compile AAudio declarations against that runtime floor.
 target_compile_options(aurora_usb_audio PRIVATE -D__ANDROID_API__=26)
-target_link_libraries(aurora_usb_audio PRIVATE ${aaudio-lib} ${log-lib} ${android-lib})
+target_link_libraries(aurora_usb_audio PRIVATE ${aaudio-lib} ${log-lib} ${android-lib} ${opensles-lib})
