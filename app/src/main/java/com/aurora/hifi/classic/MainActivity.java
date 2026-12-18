@@ -1336,6 +1336,43 @@ public class MainActivity extends Activity {
     }
     private View settingsPage;
 
+    private String audioOutputModeLabel(String mode){
+        if("aaudio".equals(mode))return "AAudio · USB 独占";
+        if("hires".equals(mode))return "Hi-Res · 高精度目标";
+        if("opensles".equals(mode))return "OpenSL ES";
+        if("audiotrack".equals(mode))return "AudioTrack";
+        return "自动 · 系统选择";
+    }
+    private void showAudioOutputSettings(){
+        final String[] modes={"auto","aaudio","hires","opensles","audiotrack"};
+        final String[] labels={"自动（推荐）","AAudio（USB 独占设备）","Hi-Res（高精度播放目标）","OpenSL ES（暂不可用）","AudioTrack（暂不可用）"};
+        int checked=0;
+        for(int i=0;i<modes.length;i++)if(modes[i].equals(audioOutputMode)){checked=i;break;}
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("音频输出通道")
+            .setSingleChoiceItems(labels,checked,(dialog,which)->{
+                String mode=modes[which];
+                if("opensles".equals(mode)||"audiotrack".equals(mode)){
+                    Toast.makeText(this,"该输出后端尚未接入，暂不能切换",Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if("aaudio".equals(mode)){
+                    if(usbPlayer==null||!usbPlayer.isExclusiveOpen()){
+                        Toast.makeText(this,"请先在 USB 独占控制中心连接并启用 USB DAC",Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                }
+                audioOutputMode=mode;
+                getPreferences(0).edit().putString("audio_output_mode",mode).apply();
+                dialog.dismiss();
+                showSettings();
+            })
+            .setNegativeButton("关闭",null)
+            .setMessage("当前实际输出："+(usbPlayer!=null&&usbPlayer.isExclusiveOpen()?"USB DAC · AAudio Exclusive":"Android 系统输出 · MediaPlayer")+
+                "\n\nHi-Res 是高精度播放目标，不代表设备端原生位深或 Bit-perfect。")
+            .show();
+    }
+
     private void showUsbExclusiveWindow(){
         if(root==null||usbExclusivePage!=null)return;
         usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
