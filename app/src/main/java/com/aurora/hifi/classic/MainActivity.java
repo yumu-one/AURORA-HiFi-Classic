@@ -1312,7 +1312,7 @@ public class MainActivity extends Activity {
         addSettingRow(panel,"播放速度",String.format(Locale.ROOT,"%.1fx",playbackSpeed)+" · 0.1x–5.0x",()->showPlaybackSpeedSettings());
         addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());
         audioOutputMode=getPreferences(0).getString("audio_output_mode","auto");
-        if(!"audiotrack".equals(audioOutputMode))audioOutputMode="auto";
+        if(!"audiotrack".equals(audioOutputMode)&&!"opensles".equals(audioOutputMode))audioOutputMode="auto";
         addSettingRow(panel,"音频输出通道",audioOutputModeLabel(audioOutputMode),()->showAudioOutputSettings());
         usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
         usbDeviceId=getPreferences(0).getInt("usb_exclusive_device",-1);
