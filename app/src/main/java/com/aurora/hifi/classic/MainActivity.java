@@ -82,7 +82,8 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private UsbExclusivePlayer usbPlayer;
     private int usbDeviceId=-1;
-    private boolean usbExclusiveEnabled=false;\n    private String audioOutputMode="auto";
+    private boolean usbExclusiveEnabled=false;
+    private String audioOutputMode="auto";
     private MediaSession mediaSession;
     private android.content.BroadcastReceiver mediaActionReceiver;
     private long lastMediaNotificationUpdate=0L;
@@ -197,8 +198,7 @@ public class MainActivity extends Activity {
                 default:c.drawCircle(12,12,8,ink);
             }c.restore();
         }
-    }
-    private TextView iconControl(String name,int size,View.OnClickListener click){AppleStyleIcon v=new AppleStyleIcon(name,size,TEXT);v.setOnClickListener(click);return v;}
+    }    private TextView iconControl(String name,int size,View.OnClickListener click){AppleStyleIcon v=new AppleStyleIcon(name,size,TEXT);v.setOnClickListener(click);return v;}
     private void setPlaybackIcon(TextView view,boolean playing){if(view instanceof AppleStyleIcon)((AppleStyleIcon)view).setGlyph(playing?"pause":"play");else if(view!=null)view.setText(playing?"Ⅱ":"▶");}
 
     private MorphCoverView transitionCover;
@@ -225,8 +225,7 @@ public class MainActivity extends Activity {
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
         String savedBackground=getPreferences(0).getString("background_uri",null);
-        if(savedTrees!=null)try{for(String value:savedTrees.split("
-"))if(!value.trim().isEmpty())selectedTrees.add(Uri.parse(value));}catch(Exception ignored){}else if(legacyTree!=null)try{selectedTrees.add(Uri.parse(legacyTree));}catch(Exception ignored){}
+        if(savedTrees!=null)try{for(String value:savedTrees.split("\\n"))if(!value.trim().isEmpty())selectedTrees.add(Uri.parse(value));}catch(Exception ignored){}else if(legacyTree!=null)try{selectedTrees.add(Uri.parse(legacyTree));}catch(Exception ignored){}
         if(savedBackground!=null)try{backgroundUri=Uri.parse(savedBackground);}catch(Exception ignored){}
         applyPalette();
         if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
@@ -397,8 +396,7 @@ public class MainActivity extends Activity {
             paint.setShader(null);
             paint.clearShadowLayer();
             paint.setColor(0x557E9AB8);
-            canvas.drawRoundRect(left,center-half,right,center+half,half,half,paint);
-            float fraction=Math.max(0f,Math.min(1f,getLevel()/10000f));
+            canvas.drawRoundRect(left,center-half,right,center+half,half,half,paint);            float fraction=Math.max(0f,Math.min(1f,getLevel()/10000f));
             float end=left+(right-left)*fraction;
             if(fraction>0f){
                 paint.setColor(0xFFFFFFFF);
@@ -597,8 +595,7 @@ public class MainActivity extends Activity {
         expandedScroll.addView(expandedContent);
         expandedPage.addView(expandedScroll,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
-        expandedFooter=buildSharedPlaybackFooter();
-        expandedPage.addView(expandedFooter,footerLp);
+        expandedFooter=buildSharedPlaybackFooter();        expandedPage.addView(expandedFooter,footerLp);
         applyImmersiveLayoutSettings();
         root.addView(expandedPage,new FrameLayout.LayoutParams(-1,-1));
         expandedPage.post(this::applyImmersiveLayoutSettings);
@@ -797,8 +794,7 @@ public class MainActivity extends Activity {
                     return true;
                 }catch(Exception ignored){return false;}
             }
-            return true;
-        });
+            return true;        });
         for(int i=0;i<playbackQueue.size();i++){
             final int p=i;Track t=playbackQueue.get(i);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(10),dp(10),dp(10));
@@ -997,8 +993,7 @@ public class MainActivity extends Activity {
             });
         }catch(Exception e){
             expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
-            expandedPage.animate().alpha(0f).setDuration(300).withEndAction(()->{
-                expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
+            expandedPage.animate().alpha(0f).setDuration(300).withEndAction(()->{                expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
                 applyArtworkZoom(0f);setImmersivePlayerWindow(false);playerTransition=false;
             }).start();
         }
@@ -1043,8 +1038,7 @@ public class MainActivity extends Activity {
     }
     private CharSequence buildLyricDisplayText(String raw,boolean active){
         if(raw==null)return "";
-        String[] rows=raw.split("
-",-1);
+        String[] rows=raw.split("\\n",-1);
         if(rows.length<=1)return raw;
         SpannableStringBuilder styled=new SpannableStringBuilder(raw);
         int offset=rows[0].length()+1;
@@ -1197,8 +1191,7 @@ public class MainActivity extends Activity {
         PANEL=dark?0xFF1A1E23:0xFFE5E9ED;
         PANEL2=dark?0xFF252B32:0xFFD8DEE4;
         TEXT=dark?Color.WHITE:0xFF171B20;
-        MUTED=dark?0xFFD5D9DE:0xFF454D56;
-        ACCENT=defaultAccent;
+        MUTED=dark?0xFFD5D9DE:0xFF454D56;        ACCENT=defaultAccent;
     }
     private void showAppearanceSettings(){
         String[] modes={"跟随系统","浅色模式","深色模式"};
@@ -1315,7 +1308,9 @@ public class MainActivity extends Activity {
         addSettingRow(panel,"外观模式",themeMode==0?"跟随系统":(themeMode==1?"浅色模式":"深色模式"),()->showAppearanceSettings());
         addSettingRow(panel,"封面提取颜色皮肤",getArtworkSkinSummary(),()->showArtworkSkinSettings());
         addSettingRow(panel,"播放速度",String.format(Locale.ROOT,"%.1fx",playbackSpeed)+" · 0.1x–5.0x",()->showPlaybackSpeedSettings());
-        addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());\n        audioOutputMode=getPreferences(0).getString("audio_output_mode","auto");\n        addSettingRow(panel,"音频输出通道",audioOutputModeLabel(audioOutputMode),()->showAudioOutputSettings());
+        addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());
+        audioOutputMode=getPreferences(0).getString("audio_output_mode","auto");
+        addSettingRow(panel,"音频输出通道",audioOutputModeLabel(audioOutputMode),()->showAudioOutputSettings());
         usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
         usbDeviceId=getPreferences(0).getInt("usb_exclusive_device",-1);
         addSettingRow(panel,"USB DAC 独占输出",usbExclusiveEnabled?"已配置 · 设备 ID "+usbDeviceId:"独立控制中心",()->showUsbExclusiveWindow());
@@ -1397,8 +1392,7 @@ public class MainActivity extends Activity {
         refresh.setOnClickListener(v->refreshUsbExclusiveWindow());
         enable.setOnClickListener(v->{
             if(!UsbExclusiveAudio.isSupported()){
-                usbLastError="当前 Android 版本不支持 AAudio Exclusive（需要 Android 8.0+）";
-                updateUsbExclusiveWindow();return;
+                usbLastError="当前 Android 版本不支持 AAudio Exclusive（需要 Android 8.0+）";                updateUsbExclusiveWindow();return;
             }
             if(usbExclusiveEnabled){
                 usbExclusiveEnabled=false;usbDeviceId=-1;
@@ -1597,8 +1591,7 @@ public class MainActivity extends Activity {
         d.setStroke(dp(1),Color.argb(edge,151,164,177));
         return d;
     }
-    private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }
-    private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
+    private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }    private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
         private final Bitmap bitmap; private final float radius; private final int strength;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         BackdropGlassDrawable(Bitmap b,float r,int v){bitmap=b;radius=dp(r);strength=v;}
@@ -1797,8 +1790,7 @@ public class MainActivity extends Activity {
             .setNeutralButton("重置",(d,w)->{for(short i=0;i<count;i++)animateEqualizerBand(i,(short)0);})
             .setNegativeButton("关闭",null).show();
     }
-    private void animateEqualizerBand(short band,short target){
-        if(equalizer==null)return;
+    private void animateEqualizerBand(short band,short target){        if(equalizer==null)return;
         android.animation.ValueAnimator old=eqBandAnimators.get(band);if(old!=null)old.cancel();
         short start=0;try{start=equalizer.getBandLevel(band);}catch(Throwable ignored){}
         android.animation.ValueAnimator animator=android.animation.ValueAnimator.ofInt(start,target);
@@ -1997,8 +1989,7 @@ public class MainActivity extends Activity {
     private void applyBackground(){
         if(backgroundImage==null)return;
         if(backgroundUri==null){backgroundImage.setImageDrawable(null);backgroundImage.setBackgroundColor(BG);return;}
-        try{Bitmap src=decodeBackgroundUri(backgroundUri,1200,1800);if(src==null)throw new IOException("Image decode failed");Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundImage.setImageBitmap(blurred);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}
-    }
+        try{Bitmap src=decodeBackgroundUri(backgroundUri,1200,1800);if(src==null)throw new IOException("Image decode failed");Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundImage.setImageBitmap(blurred);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}    }
     private Bitmap boxBlur(Bitmap input,int radius){
         if(radius<=0)return input;
         int w=input.getWidth(),h=input.getHeight();int[] pix=new int[w*h];input.getPixels(pix,0,w,0,0,w,h);
@@ -2197,8 +2188,7 @@ public class MainActivity extends Activity {
                     if(!seeking&&holder[0].getDuration()>0){int v=(int)(pos*1000f/holder[0].getDuration());seek.setProgress(v);expandedSeek.setProgress(v);}
                     int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=pos)a=i;else break;}
                     if(a>=0&&a!=currentLyric)updateLyricHighlight(a,true);
-                });}
-                public void onComplete(){handler.post(()->{
+                });}                public void onComplete(){handler.post(()->{
                     if(usbPlayer!=holder[0])return;
                     updateMediaSession(false);int next=playbackQueue.getNextIndex();
                     if(next>=0)playTrack(next);else{prepared=false;usbPlayer=null;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);updateUsbExclusiveWindow();}
@@ -2397,8 +2387,7 @@ public class MainActivity extends Activity {
         }else if(view instanceof android.view.ViewGroup){
             android.view.ViewGroup group=(android.view.ViewGroup)view;
             for(int i=0;i<group.getChildCount();i++)applyAccentToPlayerTree(group.getChildAt(i));
-        }
-    }
+        }    }
     private void loadCover(final Track t){
         if(cover==null)return;
         cover.setImageDrawable(null);
