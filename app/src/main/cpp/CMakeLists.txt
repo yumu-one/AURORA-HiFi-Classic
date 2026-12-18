@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(aurora_usb_audio LANGUAGES CXX)
-add_library(aurora_usb_audio SHARED usb_audio.cpp)
+add_library(aurora_usb_audio SHARED usb_audio.cpp opensl_audio.cpp)
 find_library(log-lib log)
 find_library(android-lib android)
 find_library(opensles-lib OpenSLES)
