@@ -1311,6 +1311,7 @@ public class MainActivity extends Activity {
         addSettingRow(panel,"播放速度",String.format(Locale.ROOT,"%.1fx",playbackSpeed)+" · 0.1x–5.0x",()->showPlaybackSpeedSettings());
         addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());
         audioOutputMode=getPreferences(0).getString("audio_output_mode","auto");
+        if(!"audiotrack".equals(audioOutputMode))audioOutputMode="auto";
         addSettingRow(panel,"音频输出通道",audioOutputModeLabel(audioOutputMode),()->showAudioOutputSettings());
         usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
         usbDeviceId=getPreferences(0).getInt("usb_exclusive_device",-1);
@@ -1338,39 +1339,24 @@ public class MainActivity extends Activity {
     private View settingsPage;
 
     private String audioOutputModeLabel(String mode){
-        if("aaudio".equals(mode))return "AAudio · USB 独占";
-        if("hires".equals(mode))return "Hi-Res · 高精度目标";
-        if("opensles".equals(mode))return "OpenSL ES";
-        if("audiotrack".equals(mode))return "AudioTrack";
-        return "自动 · 系统选择";
+        if("audiotrack".equals(mode))return "AudioTrack · PCM16 实际输出";
+        return "系统默认 · MediaPlayer";
     }
     private void showAudioOutputSettings(){
-        final String[] modes={"auto","aaudio","hires","opensles","audiotrack"};
-        final String[] labels={"自动（推荐）","AAudio（USB 独占设备）","Hi-Res（高精度播放目标）","OpenSL ES（暂不可用）","AudioTrack（PCM 输出）"};
-        int checked=0;
-        for(int i=0;i<modes.length;i++)if(modes[i].equals(audioOutputMode)){checked=i;break;}
+        final String[] modes={"auto","audiotrack"};
+        final String[] labels={"系统默认（MediaPlayer）","AudioTrack（解码后 PCM16 输出）"};
+        int checked="audiotrack".equals(audioOutputMode)?1:0;
         new android.app.AlertDialog.Builder(this)
             .setTitle("音频输出通道")
             .setSingleChoiceItems(labels,checked,(dialog,which)->{
                 String mode=modes[which];
-                if("opensles".equals(mode)){
-                    Toast.makeText(this,"该输出后端尚未接入，暂不能切换",Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if("aaudio".equals(mode)){
-                    if(usbPlayer==null||!usbPlayer.isExclusiveOpen()){
-                        Toast.makeText(this,"请先在 USB 独占控制中心连接并启用 USB DAC",Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                }
                 audioOutputMode=mode;
                 getPreferences(0).edit().putString("audio_output_mode",mode).apply();
                 dialog.dismiss();
                 showSettings();
             })
             .setNegativeButton("关闭",null)
-            .setMessage("当前实际输出："+(usbPlayer!=null&&usbPlayer.isExclusiveOpen()?"USB DAC · AAudio Exclusive":"Android 系统输出 · MediaPlayer")+
-                "\n\nHi-Res 是高精度播放目标，不代表设备端原生位深或 Bit-perfect。")
+            .setMessage("这里只显示已经接入实际播放链路的模式。USB DAC 的 AAudio 独占输出请在独立控制中心启用；Hi-Res 是音源规格标识，不是独立输出后端。")
             .show();
     }
 
