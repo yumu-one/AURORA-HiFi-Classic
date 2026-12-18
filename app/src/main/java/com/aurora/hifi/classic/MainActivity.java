@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private UsbExclusivePlayer usbPlayer;
     private AudioTrackPlayer audioTrackPlayer;
+    private OpenSlPlayer openSlPlayer;
     private int usbDeviceId=-1;
     private boolean usbExclusiveEnabled=false;
     private String audioOutputMode="auto";
@@ -1340,12 +1341,13 @@ public class MainActivity extends Activity {
 
     private String audioOutputModeLabel(String mode){
         if("audiotrack".equals(mode))return "AudioTrack · PCM16 实际输出";
+        if("opensles".equals(mode))return "OpenSL ES · PCM16 实际输出";
         return "系统默认 · MediaPlayer";
     }
     private void showAudioOutputSettings(){
-        final String[] modes={"auto","audiotrack"};
-        final String[] labels={"系统默认（MediaPlayer）","AudioTrack（解码后 PCM16 输出）"};
-        int checked="audiotrack".equals(audioOutputMode)?1:0;
+        final String[] modes={"auto","audiotrack","opensles"};
+        final String[] labels={"系统默认（MediaPlayer）","AudioTrack（解码后 PCM16 输出）","OpenSL ES（解码后 PCM16 输出）"};
+        int checked="audiotrack".equals(audioOutputMode)?1:("opensles".equals(audioOutputMode)?2:0);
         new android.app.AlertDialog.Builder(this)
             .setTitle("音频输出通道")
             .setSingleChoiceItems(labels,checked,(dialog,which)->{
@@ -2222,6 +2224,10 @@ public class MainActivity extends Activity {
             usbPlayer=candidate;holder[0]=candidate;candidate.start();return;
         }
         try{
+            if("opensles".equals(audioOutputMode)){
+                startOpenSlTrack(t);
+                return;
+            }
             if("audiotrack".equals(audioOutputMode)){
                 final AudioTrackPlayer[] holder=new AudioTrackPlayer[1];
                 final AudioTrackPlayer candidate=new AudioTrackPlayer(this,Uri.parse(t.uri),new AudioTrackPlayer.Listener(){
@@ -2287,6 +2293,34 @@ public class MainActivity extends Activity {
             release();
             Toast.makeText(this,"播放失败：请确认文件仍可访问，或尝试其他音频格式",Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void startOpenSlTrack(Track t){
+        final OpenSlPlayer[] holder=new OpenSlPlayer[1];
+        final OpenSlPlayer candidate=new OpenSlPlayer(this,Uri.parse(t.uri),new OpenSlPlayer.Listener(){
+            public void onReady(long duration,int rate,int ch,String route){handler.post(()->{
+                if(openSlPlayer!=holder[0])return;
+                prepared=true;setPlaybackIcon(play,true);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,true);
+                if(expandedDuration!=null)expandedDuration.setText(Track.formatTime((int)duration));
+                now.setText((t.title==null?"未知曲目":t.title)+" · OpenSL ES "+rate+"Hz");
+                time.setText("00:00  /  "+Track.formatTime((int)duration));updateMediaSession(true);
+            });}
+            public void onPosition(long pos){handler.post(()->{
+                if(openSlPlayer!=holder[0])return;
+                time.setText(Track.formatTime((int)pos)+"  /  "+Track.formatTime((int)holder[0].getDuration()));
+                expandedTime.setText(Track.formatTime((int)pos));
+                if(!seeking&&holder[0].getDuration()>0){int v=(int)(pos*1000f/holder[0].getDuration());seek.setProgress(v);expandedSeek.setProgress(v);}
+                int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=pos)a=i;else break;}
+                if(a>=0&&a!=currentLyric)updateLyricHighlight(a,true);
+            });}
+            public void onComplete(){handler.post(()->{
+                if(openSlPlayer!=holder[0])return;
+                updateMediaSession(false);int next=playbackQueue.getNextIndex();
+                if(next>=0)playTrack(next);else{prepared=false;openSlPlayer=null;setPlaybackIcon(play,false);if(expandedPlay!=null)setPlaybackIcon(expandedPlay,false);}
+            });}
+            public void onError(String message){handler.post(()->{if(openSlPlayer!=holder[0])return;now.setText(message);release();});}
+        });
+        openSlPlayer=candidate;holder[0]=candidate;candidate.start();
     }
     private void loadAudioInfo(final Track track){
         if(expandedFormat!=null)expandedFormat.setText("读取音频信息…");
@@ -2522,7 +2556,7 @@ public class MainActivity extends Activity {
                 @Override public void onPause(){if(prepared&&(audioTrackPlayer!=null?audioTrackPlayer.isPlaying():(usbPlayer!=null?usbPlayer.isPlaying():(player!=null&&player.isPlaying()))))toggle();}
                 @Override public void onSkipToNext(){nextTrack();}
                 @Override public void onSkipToPrevious(){previousTrack();}
-                @Override public void onSeekTo(long position){if(prepared&&audioTrackPlayer!=null){audioTrackPlayer.seekTo(Math.max(0,Math.min(audioTrackPlayer.getDuration(),position)));updateMediaSession(audioTrackPlayer.isPlaying());}else if(prepared&&usbPlayer!=null){usbPlayer.seekTo(Math.max(0,Math.min(usbPlayer.getDuration(),position)));updateMediaSession(usbPlayer.isPlaying());}else if(prepared&&player!=null){player.seekTo((int)Math.max(0,Math.min(player.getDuration(),position)));updateMediaSession(player.isPlaying());}}
+                @Override public void onSeekTo(long position){if(prepared&&openSlPlayer!=null){openSlPlayer.seekTo(Math.max(0,Math.min(openSlPlayer.getDuration(),position)));updateMediaSession(openSlPlayer.isPlaying());}else if(prepared&&audioTrackPlayer!=null){audioTrackPlayer.seekTo(Math.max(0,Math.min(audioTrackPlayer.getDuration(),position)));updateMediaSession(audioTrackPlayer.isPlaying());}else if(prepared&&usbPlayer!=null){usbPlayer.seekTo(Math.max(0,Math.min(usbPlayer.getDuration(),position)));updateMediaSession(usbPlayer.isPlaying());}else if(prepared&&player!=null){player.seekTo((int)Math.max(0,Math.min(player.getDuration(),position)));updateMediaSession(player.isPlaying());}}
             });
             mediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         }catch(Throwable ignored){mediaSession=null;}
@@ -2555,7 +2589,7 @@ public class MainActivity extends Activity {
             if(track==null)return;
             boolean trackChanged=!track.uri.equals(lastMediaMetadataUri);
             if(nowMs-lastMediaNotificationUpdate<900L&&!trackChanged){
-                long p=prepared?(audioTrackPlayer!=null?audioTrackPlayer.getPosition():(usbPlayer!=null?usbPlayer.getPosition():(player!=null?player.getCurrentPosition():0L))):0L;
+                long p=prepared?(openSlPlayer!=null?openSlPlayer.getPosition():(audioTrackPlayer!=null?audioTrackPlayer.getPosition():(usbPlayer!=null?usbPlayer.getPosition():(player!=null?player.getCurrentPosition():0L)))):0L;
                 mediaSession.setPlaybackState(new PlaybackState.Builder()
                     .setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO)
                     .setState(playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING),p,playing?playbackSpeed:0f,nowMs).build());
@@ -2566,14 +2600,14 @@ public class MainActivity extends Activity {
                 .putString(MediaMetadata.METADATA_KEY_TITLE,track.title==null?"未知曲目":track.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST,track.artist==null?"未知艺术家":track.artist)
                 .putString(MediaMetadata.METADATA_KEY_ALBUM,track.album==null?"":track.album);
-            if(prepared&&(player!=null||usbPlayer!=null))metadata.putLong(MediaMetadata.METADATA_KEY_DURATION,audioTrackPlayer!=null?(int)audioTrackPlayer.getDuration():(usbPlayer!=null?usbPlayer.getDuration():player.getDuration()));
+            if(prepared&&(player!=null||usbPlayer!=null||audioTrackPlayer!=null||openSlPlayer!=null))metadata.putLong(MediaMetadata.METADATA_KEY_DURATION,openSlPlayer!=null?(int)openSlPlayer.getDuration():(audioTrackPlayer!=null?(int)audioTrackPlayer.getDuration():(usbPlayer!=null?usbPlayer.getDuration():player.getDuration())));
             Bitmap art=mediaArtwork();if(art!=null)metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,art);
             mediaSession.setMetadata(metadata.build());
             lastMediaMetadataUri=track.uri;
             long actions=PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|
                 PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO;
             int state=playing?PlaybackState.STATE_PLAYING:(prepared?PlaybackState.STATE_PAUSED:PlaybackState.STATE_BUFFERING);
-            long position=prepared?(usbPlayer!=null?usbPlayer.getPosition():(player!=null?player.getCurrentPosition():0L)):0L;
+            long position=prepared?(openSlPlayer!=null?openSlPlayer.getPosition():(audioTrackPlayer!=null?audioTrackPlayer.getPosition():(usbPlayer!=null?usbPlayer.getPosition():(player!=null?player.getCurrentPosition():0L)))):0L;
             float speed=playing?playbackSpeed:0f;
             mediaSession.setPlaybackState(new PlaybackState.Builder().setActions(actions)
                 .setState(state,position,speed,SystemClock.elapsedRealtime()).build());
@@ -2605,12 +2639,13 @@ public class MainActivity extends Activity {
         }catch(Throwable ignored){}
     }
 
-    private void toggle(){if(audioTrackPlayer!=null){if(!prepared)return;if(audioTrackPlayer.isPlaying()){audioTrackPlayer.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{audioTrackPlayer.resume();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(audioTrackPlayer.isPlaying());return;}if(usbPlayer!=null){if(!prepared)return;if(usbPlayer.isPlaying()){usbPlayer.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{usbPlayer.resume();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(usbPlayer.isPlaying());updateUsbExclusiveWindow();return;}if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{player.start();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(player.isPlaying());}
+    private void toggle(){if(openSlPlayer!=null){if(!prepared)return;if(openSlPlayer.isPlaying()){openSlPlayer.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{openSlPlayer.resume();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(openSlPlayer.isPlaying());return;}if(audioTrackPlayer!=null){if(!prepared)return;if(audioTrackPlayer.isPlaying()){audioTrackPlayer.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{audioTrackPlayer.resume();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(audioTrackPlayer.isPlaying());return;}if(usbPlayer!=null){if(!prepared)return;if(usbPlayer.isPlaying()){usbPlayer.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{usbPlayer.resume();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(usbPlayer.isPlaying());updateUsbExclusiveWindow();return;}if(player==null){if(!playbackQueue.isEmpty())playTrack(index>=0?index:0);return;}if(!prepared)return;if(player.isPlaying()){player.pause();setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);}else{player.start();setPlaybackIcon(play,true);setPlaybackIcon(expandedPlay,true);}updateMediaSession(player.isPlaying());}
     private void previousTrack(){int previous=playbackQueue.getPreviousIndex();if(previous>=0)playTrack(previous);}
     private void nextTrack(){int next=playbackQueue.getNextIndex();if(next>=0)playTrack(next);}
-    private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&(player!=null||usbPlayer!=null||audioTrackPlayer!=null))try{int d=audioTrackPlayer!=null?(int)audioTrackPlayer.getDuration():(usbPlayer!=null?(int)usbPlayer.getDuration():player.getDuration()),p=audioTrackPlayer!=null?(int)audioTrackPlayer.getPosition():(usbPlayer!=null?(int)usbPlayer.getPosition():player.getCurrentPosition());if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}if(mediaSession!=null&&mediaSession.isActive())updateMediaSession(audioTrackPlayer!=null?audioTrackPlayer.isPlaying():(usbPlayer!=null?usbPlayer.isPlaying():player.isPlaying()));}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
+    private void startTicker(){ticker=new Runnable(){public void run(){if(prepared&&(player!=null||usbPlayer!=null||audioTrackPlayer!=null||openSlPlayer!=null))try{int d=openSlPlayer!=null?(int)openSlPlayer.getDuration():(audioTrackPlayer!=null?(int)audioTrackPlayer.getDuration():(usbPlayer!=null?(int)usbPlayer.getDuration():player.getDuration())),p=openSlPlayer!=null?(int)openSlPlayer.getPosition():(audioTrackPlayer!=null?(int)audioTrackPlayer.getPosition():(usbPlayer!=null?(int)usbPlayer.getPosition():player.getCurrentPosition()));if(d>0){String stamp=Track.formatTime(p)+"  /  "+Track.formatTime(d);time.setText(stamp);expandedTime.setText(Track.formatTime(p));if(expandedDuration!=null)expandedDuration.setText(Track.formatTime(d));if(!seeking){int progress=(int)(p*1000f/d);seek.setProgress(progress);expandedSeek.setProgress(progress);}int a=-1;for(int i=0;i<lyrics.size();i++){if(lyrics.get(i).timeMs<=p)a=i;else break;}if(a>=0){if(expandedLyricHint!=null)expandedLyricHint.setText(lyrics.get(a).text);if(a!=currentLyric)updateLyricHighlight(a,true);}if(mediaSession!=null&&mediaSession.isActive())updateMediaSession(openSlPlayer!=null?openSlPlayer.isPlaying():(audioTrackPlayer!=null?audioTrackPlayer.isPlaying():(usbPlayer!=null?usbPlayer.isPlaying():player.isPlaying())));}}catch(Exception ignored){}handler.postDelayed(this,250);}};handler.post(ticker);}
     private void release(){
         prepared=false;
+        if(openSlPlayer!=null){OpenSlPlayer old=openSlPlayer;openSlPlayer=null;old.stop();}
         if(audioTrackPlayer!=null){AudioTrackPlayer old=audioTrackPlayer;audioTrackPlayer=null;old.stop();}
         if(usbPlayer!=null){UsbExclusivePlayer old=usbPlayer;usbPlayer=null;old.stop();}updateUsbExclusiveWindow();
         if(speedAnimator!=null){speedAnimator.cancel();speedAnimator=null;}
