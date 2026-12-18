@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private UsbExclusivePlayer usbPlayer;
     private int usbDeviceId=-1;
-    private boolean usbExclusiveEnabled=false;
+    private boolean usbExclusiveEnabled=false;\n    private String audioOutputMode="auto";
     private MediaSession mediaSession;
     private android.content.BroadcastReceiver mediaActionReceiver;
     private long lastMediaNotificationUpdate=0L;
@@ -1313,7 +1313,7 @@ public class MainActivity extends Activity {
         addSettingRow(panel,"外观模式",themeMode==0?"跟随系统":(themeMode==1?"浅色模式":"深色模式"),()->showAppearanceSettings());
         addSettingRow(panel,"封面提取颜色皮肤",getArtworkSkinSummary(),()->showArtworkSkinSettings());
         addSettingRow(panel,"播放速度",String.format(Locale.ROOT,"%.1fx",playbackSpeed)+" · 0.1x–5.0x",()->showPlaybackSpeedSettings());
-        addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());
+        addSettingRow(panel,"均衡器（EQ）",equalizerSummary(),()->showEqualizerSettings());\n        audioOutputMode=getPreferences(0).getString("audio_output_mode","auto");\n        addSettingRow(panel,"音频输出通道",audioOutputModeLabel(audioOutputMode),()->showAudioOutputSettings());
         usbExclusiveEnabled=getPreferences(0).getBoolean("usb_exclusive_enabled",false);
         usbDeviceId=getPreferences(0).getInt("usb_exclusive_device",-1);
         addSettingRow(panel,"USB DAC 独占输出",usbExclusiveEnabled?"已配置 · 设备 ID "+usbDeviceId:"独立控制中心",()->showUsbExclusiveWindow());
