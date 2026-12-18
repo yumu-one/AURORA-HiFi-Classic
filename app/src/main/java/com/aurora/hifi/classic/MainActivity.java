@@ -225,7 +225,8 @@ public class MainActivity extends Activity {
         String savedTrees=getPreferences(0).getString("music_trees",null);
         String legacyTree=getPreferences(0).getString("music_tree",null);
         String savedBackground=getPreferences(0).getString("background_uri",null);
-        if(savedTrees!=null)try{for(String value:savedTrees.split("\\n"))if(!value.trim().isEmpty())selectedTrees.add(Uri.parse(value));}catch(Exception ignored){}else if(legacyTree!=null)try{selectedTrees.add(Uri.parse(legacyTree));}catch(Exception ignored){}
+        if(savedTrees!=null)try{for(String value:savedTrees.split("
+"))if(!value.trim().isEmpty())selectedTrees.add(Uri.parse(value));}catch(Exception ignored){}else if(legacyTree!=null)try{selectedTrees.add(Uri.parse(legacyTree));}catch(Exception ignored){}
         if(savedBackground!=null)try{backgroundUri=Uri.parse(savedBackground);}catch(Exception ignored){}
         applyPalette();
         if(Build.VERSION.SDK_INT>=21){getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);}
@@ -1042,7 +1043,8 @@ public class MainActivity extends Activity {
     }
     private CharSequence buildLyricDisplayText(String raw,boolean active){
         if(raw==null)return "";
-        String[] rows=raw.split("\\n",-1);
+        String[] rows=raw.split("
+",-1);
         if(rows.length<=1)return raw;
         SpannableStringBuilder styled=new SpannableStringBuilder(raw);
         int offset=rows[0].length()+1;
