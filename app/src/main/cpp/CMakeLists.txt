@@ -1,12 +1,18 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(aurora_usb_audio LANGUAGES CXX)
-add_library(aurora_usb_audio SHARED usb_audio.cpp opensl_audio.cpp)
+project(morwen_audio LANGUAGES CXX)
+
 find_library(log-lib log)
 find_library(android-lib android)
 find_library(opensles-lib OpenSLES)
 
-# AAudio is an API 26 system library. Keep the app's minSdk at 24 for the
-# MediaPlayer fallback, but link against the NDK's API-26 stub explicitly.
+# OpenSL ES is kept as a separate API-24-compatible library. Loading it on
+# Android 7 must not pull in libaaudio.so, which does not exist before API 26.
+add_library(aurora_opensl_audio SHARED opensl_audio.cpp)
+target_compile_features(aurora_opensl_audio PRIVATE cxx_std_17)
+target_link_libraries(aurora_opensl_audio PRIVATE ${log-lib} ${android-lib} ${opensles-lib})
+
+# AAudio is optional and is loaded only by UsbExclusiveAudio on API 26+.
+add_library(aurora_usb_audio SHARED usb_audio.cpp)
 if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     set(ANDROID_TRIPLE "aarch64-linux-android")
 elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
@@ -24,12 +30,7 @@ find_library(aaudio-lib aaudio
 if(NOT aaudio-lib)
     message(FATAL_ERROR "AAudio API-26 link stub not found for ${ANDROID_TRIPLE}")
 endif()
-
 target_compile_features(aurora_usb_audio PRIVATE cxx_std_17)
-# Compile this optional JNI library against API 26; Java loads it only on API 26+.
-target_compile_options(aurora_usb_audio PRIVATE "--target=${ANDROID_TRIPLE}26")
+target_compile_options(aurora_usb_audio PRIVATE "--target=${ANDROID_TRIPLE}26" -D__ANDROID_API__=26)
 target_link_options(aurora_usb_audio PRIVATE "--target=${ANDROID_TRIPLE}26")
-# The app remains installable on API 24, but this shared library is only loaded
-# by Java on API 26+. Compile AAudio declarations against that runtime floor.
-target_compile_options(aurora_usb_audio PRIVATE -D__ANDROID_API__=26)
-target_link_libraries(aurora_usb_audio PRIVATE ${aaudio-lib} ${log-lib} ${android-lib} ${opensles-lib})
+target_link_libraries(aurora_usb_audio PRIVATE ${aaudio-lib} ${log-lib} ${android-lib})
