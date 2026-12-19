@@ -53,6 +53,8 @@ public class MainActivity extends Activity {
     private TrackAdapter adapter;
     private TextView status,now,nowArtist,lyric,time,play,expandedTitle,expandedArtist,expandedTime,expandedPlay,expandedLyricHint;
     private ImageView cover, expandedCover, backgroundImage, expandedBackground;
+    private View homeScrim;
+    private LinearLayout homePage;
     private View expandedBackdropTint;
     private FrameLayout root, expandedPage, expandedArtworkFrame;
     private View expandedArtworkSurface;
@@ -304,8 +306,8 @@ public class MainActivity extends Activity {
         root=new FrameLayout(this);
         backgroundImage=new ImageView(this);backgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(backgroundImage,new FrameLayout.LayoutParams(-1,-1));
-        View scrim=new View(this);scrim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:(isDarkTheme()?0xA8000000:0x22000000));root.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(20),dp(14),dp(20),dp(10));
+        homeScrim=new View(this);homeScrim.setBackgroundColor(backgroundUri!=null?Color.TRANSPARENT:(isDarkTheme()?0xA8000000:0x22000000));root.addView(homeScrim,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout page=new LinearLayout(this);homePage=page;page.setOrientation(1);page.setPadding(dp(20),dp(14),dp(20),dp(10));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);
         TextView eyebrow=label("A U R O R A   /   REFERENCE AUDIO",9,TEXT,true);eyebrow.setLetterSpacing(0.16f);eyebrow.setAlpha(0.72f);
@@ -317,7 +319,7 @@ public class MainActivity extends Activity {
         settings.setOnClickListener(v->showSettings());page.addView(header);
         LinearLayout sourceRow=new LinearLayout(this);sourceRow.setGravity(Gravity.CENTER_VERTICAL);sourceRow.setPadding(0,dp(12),0,dp(10));
         TextView source=label(english?"LOCAL FILES":"本地文件",11,ACCENT,true);glassSource=source;
-        source.setPadding(dp(14),dp(8),dp(14),dp(8));source.setBackground(shape(PANEL,dp(18),0x334A5662,1));
+        source.setPadding(dp(14),dp(8),dp(14),dp(8));source.setBackground(shape(PANEL,dp(18),0,0));
         source.setOnClickListener(v->chooseMusicFolder());source.setOnLongClickListener(v->{showFolderSettings();return true;});
         TextView permission=label(english?"ACCESS":"文件权限",10,MUTED,true);permission.setGravity(Gravity.CENTER);
         permission.setPadding(dp(12),dp(8),dp(4),dp(8));permission.setOnClickListener(v->requestAllFilesAccess());
@@ -831,7 +833,15 @@ public class MainActivity extends Activity {
                 miniPlayerBar.getLocationOnScreen(a);
                 // Measure the hero viewport from the top of its scroll content.
                 if(expandedScroll!=null)expandedScroll.scrollTo(0,0);
-                expandedContent.setMinimumWidth(root.getWidth());
+                int viewportWidth=Math.max(root.getWidth(),expandedScroll==null?0:expandedScroll.getWidth());
+                if(viewportWidth>0){
+                    android.view.ViewGroup.LayoutParams contentWidthLp=expandedContent.getLayoutParams();
+                    if(contentWidthLp!=null&&contentWidthLp.width!=viewportWidth){contentWidthLp.width=viewportWidth;expandedContent.setLayoutParams(contentWidthLp);}
+                    expandedContent.setMinimumWidth(viewportWidth);
+                    android.view.ViewGroup.LayoutParams heroWidthLp=expandedArtworkFrame.getLayoutParams();
+                    if(heroWidthLp!=null&&heroWidthLp.width!=viewportWidth){heroWidthLp.width=viewportWidth;expandedArtworkFrame.setLayoutParams(heroWidthLp);}
+                    expandedContent.requestLayout();expandedArtworkFrame.requestLayout();
+                }
                 expandedArtworkFrame.getLocationOnScreen(b);
                 cover.getLocationOnScreen(cp);
                 float ax=a[0]-rp[0],ay=a[1]-rp[1],bx=b[0]-rp[0],by=b[1]-rp[1];
@@ -2054,7 +2064,11 @@ public class MainActivity extends Activity {
             Canvas captureCanvas=new Canvas(glassSnapshot);
             captureCanvas.drawColor(Color.TRANSPARENT,android.graphics.PorterDuff.Mode.CLEAR);
             captureCanvas.scale(scale,scale);
-            root.draw(captureCanvas);
+            // Compose only the actual home backdrop and home content. Drawing the
+            // whole root during a player morph can capture transient artwork layers.
+            if(backgroundImage!=null)backgroundImage.draw(captureCanvas);
+            if(homeScrim!=null)homeScrim.draw(captureCanvas);
+            if(homePage!=null)homePage.draw(captureCanvas);
         }catch(Throwable captureError){
             return;
         }finally{
