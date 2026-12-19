@@ -9,8 +9,8 @@ android {
         applicationId 'com.aurora.hifi.classic'
         minSdk 24
         targetSdk 30
-        versionCode 19
-        versionName '0.15.3'
+        versionCode 20
+        versionName '0.15.4'
     }
     testOptions {
         unitTests.returnDefaultValues = true
