@@ -769,7 +769,8 @@ public class MainActivity extends Activity {
         }else{
             expandedPage.setVisibility(View.VISIBLE);
             expandedPage.setAlpha(1f);
-            expandedCover.setAlpha(0f);
+            // Keep the current hero artwork visible until its shared morph overlay is ready.
+            expandedCover.setAlpha(1f);
             miniPlayerBar.setAlpha(0f);
             if(expandedFooter!=null){
                 expandedFooter.animate().cancel();
@@ -835,6 +836,7 @@ public class MainActivity extends Activity {
                 root.addView(gestureMorph,lp);
                 morphOverlayReady=true;morphPreparing=false;
                 expandedPage.setAlpha(1f);
+                expandedCover.setAlpha(0f);
                 miniPlayerBar.setAlpha(0f);
                 if(currentTrackHiRes)animateHiResBadge(opening);
                 applyMorphGestureProgress();
