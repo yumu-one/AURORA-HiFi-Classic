@@ -35,7 +35,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: MORWEN-Classic-0.15.3-Global120Hz-debug
+          name: MORWEN-Classic-0.15.4-MorphGlassFix-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
