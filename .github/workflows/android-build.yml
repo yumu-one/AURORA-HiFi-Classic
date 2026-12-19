@@ -1,4 +1,4 @@
-name: AURORA Hi-Fi Classic CI
+name: MORWEN Classic CI
 
 on:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: AURORA-HiFi-Classic-0.15.0-debug
+          name: MORWEN-Classic-0.15.1-Android7-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
