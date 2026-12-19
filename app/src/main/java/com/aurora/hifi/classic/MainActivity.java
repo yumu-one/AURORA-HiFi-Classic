@@ -648,13 +648,21 @@ public class MainActivity extends Activity {
         applyAccentToPlayerTree(expandedPage);
     }
 
+    private float morphTravelDistance(){
+        if(root==null||miniPlayerBar==null)return dp(240);
+        int[] rootPos=new int[2],miniPos=new int[2];
+        root.getLocationOnScreen(rootPos);
+        miniPlayerBar.getLocationOnScreen(miniPos);
+        return Math.max(dp(240),miniPos[1]-rootPos[1]);
+    }
+
     private boolean handleMiniPlayerTouch(android.view.MotionEvent event){
         switch(event.getActionMasked()){
             case android.view.MotionEvent.ACTION_DOWN:
                 morphTouchDownY=event.getRawY();
                 morphTouchMoved=false;
                 morphProgress=0f;
-                morphGestureTravel=Math.max(dp(240),miniPlayerBar!=null?miniPlayerBar.getY():dp(240));
+                morphGestureTravel=morphTravelDistance();
                 if(morphVelocityTracker!=null)morphVelocityTracker.recycle();
                 morphVelocityTracker=android.view.VelocityTracker.obtain();
                 morphVelocityTracker.addMovement(event);
@@ -703,7 +711,7 @@ public class MainActivity extends Activity {
                 morphTouchDownY=event.getRawY();
                 morphTouchMoved=false;
                 morphProgress=1f;
-                morphGestureTravel=Math.max(dp(240),miniPlayerBar!=null?miniPlayerBar.getY():dp(240));
+                morphGestureTravel=morphTravelDistance();
                 if(morphVelocityTracker!=null)morphVelocityTracker.recycle();
                 morphVelocityTracker=android.view.VelocityTracker.obtain();
                 morphVelocityTracker.addMovement(event);
