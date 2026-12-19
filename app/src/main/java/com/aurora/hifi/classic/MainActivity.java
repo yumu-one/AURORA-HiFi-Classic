@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     private final Map<String,String> audioFileNames=new HashMap<String,String>();
     private EditText search;
     private View glassSource, glassSearch, glassNav;
+    private Runnable glassRefreshTask;
     private ListView list;
     private MediaPlayer player;
     private UsbExclusivePlayer usbPlayer;
@@ -244,6 +245,15 @@ public class MainActivity extends Activity {
         initializeMediaSession();
         adapter=new TrackAdapter(this,new ArrayList<Track>());
         list.setAdapter(adapter);
+        // Keep the floating glass surfaces in sync with the content moving beneath them.
+        list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener(){
+            public void onScrollStateChanged(android.widget.AbsListView view,int scrollState){
+                if(scrollState==android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)refreshGlassBackdrops();
+            }
+            public void onScroll(android.widget.AbsListView view,int firstVisibleItem,int visibleItemCount,int totalItemCount){
+                if(view.getScrollY()!=0 || firstVisibleItem>=0)refreshGlassBackdrops();
+            }
+        });
         list.setOnItemClickListener((a,v,p,id)->startLibraryQueue(tracks.indexOf(adapter.getItemTrack(p))));
         requestAccess();
         startTicker();
@@ -1757,7 +1767,8 @@ public class MainActivity extends Activity {
     }
     private void refreshGlassBackdrops(){
         if(root==null)return;
-        root.postDelayed(()->{
+        if(glassRefreshTask!=null)root.removeCallbacks(glassRefreshTask);
+        glassRefreshTask=()->{
             ArrayList<View> targets=new ArrayList<View>();
             if(miniPlayerBar!=null&&miniPlayerBar.getWidth()>0)targets.add(miniPlayerBar);
             if(glassSource!=null&&glassSource.getWidth()>0)targets.add(glassSource);
@@ -1785,7 +1796,9 @@ public class MainActivity extends Activity {
                 v.setBackground(new BackdropGlassDrawable(blurred,rad,strength));
             }
             snapshot.recycle();
-        },100);
+            glassRefreshTask=null;
+        };
+        root.postDelayed(glassRefreshTask,55);
     }
     private Bitmap blurBackdrop(Bitmap source,float radius){
         android.renderscript.RenderScript rs=null;
