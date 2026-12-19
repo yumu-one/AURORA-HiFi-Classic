@@ -4,7 +4,7 @@ import android.os.Build;
 
 /** JNI bridge to a real OpenSL ES Android output-mix player. */
 public final class OpenSlAudio {
-    static { System.loadLibrary("aurora_usb_audio"); }
+    static { System.loadLibrary("aurora_opensl_audio"); }
     private OpenSlAudio() {}
     public static int open(int sampleRate,int channels){return nativeOpen(sampleRate,channels);}
     public static int write(byte[] pcm,int offset,int length){return nativeWrite(pcm,offset,length);}
