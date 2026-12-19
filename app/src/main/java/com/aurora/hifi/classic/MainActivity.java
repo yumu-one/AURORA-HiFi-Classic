@@ -799,6 +799,20 @@ public class MainActivity extends Activity {
         }
         root.post(()->{
             if(generation!=morphGeneration)return;
+            if(root.getWidth()<=0||expandedArtworkFrame.getWidth()<=0||expandedArtworkFrame.getHeight()<=0){
+                // A GONE expanded page has no measured artwork bounds yet. Wait one layout
+                // frame before sampling endpoints; never morph the cover toward a 1x1 target.
+                final boolean pending=morphFinishPending;
+                final float pendingTarget=morphPendingTarget;
+                morphPreparing=false;
+                morphFinishPending=false;
+                root.postDelayed(()->{
+                    if(generation!=morphGeneration)return;
+                    prepareMorphGesture(opening);
+                    if(pending){morphFinishPending=true;morphPendingTarget=pendingTarget;}
+                },16L);
+                return;
+            }
             try{
                 int[] rp=new int[2],a=new int[2],b=new int[2],cp=new int[2];
                 root.getLocationOnScreen(rp);
