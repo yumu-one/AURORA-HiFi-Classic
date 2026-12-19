@@ -64,6 +64,11 @@ public class MainActivity extends Activity {
     private boolean morphTouchMoved=false, morphOpening=true, morphOverlayReady=false, morphPreparing=false, morphFinishPending=false;
     private float morphPendingTarget=0f;
     private android.animation.ValueAnimator morphGestureAnimator;
+    private int morphGeneration=0;
+    private float morphMiniCoverCorner=0f;
+    private float morphGestureTravel=0f;
+    private android.view.VelocityTracker morphVelocityTracker;
+    private ImageView morphMiniSnapshot;
     private MorphCoverView gestureMorph;
     private android.graphics.RectF morphFromBounds, morphToBounds, morphPanelFrom, morphPanelTo;
     private android.graphics.RectF morphPanelClipRect=new android.graphics.RectF();
@@ -87,6 +92,11 @@ public class MainActivity extends Activity {
     private EditText search;
     private View glassSource, glassSearch, glassNav;
     private Runnable glassRefreshTask;
+    private Bitmap glassSnapshot;
+    private float glassSnapshotScale=1f;
+    private boolean glassBackdropContinuous=false,glassBackdropScheduled=false,glassBackdropDirty=true;
+    private long lastGlassCaptureNs=0L;
+    private final java.util.IdentityHashMap<View,BackdropGlassDrawable> glassDrawables=new java.util.IdentityHashMap<View,BackdropGlassDrawable>();
     private ListView list;
     private MediaPlayer player;
     private UsbExclusivePlayer usbPlayer;
@@ -248,10 +258,12 @@ public class MainActivity extends Activity {
         // Keep the floating glass surfaces in sync with the content moving beneath them.
         list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener(){
             public void onScrollStateChanged(android.widget.AbsListView view,int scrollState){
-                if(scrollState==android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)refreshGlassBackdrops();
+                boolean moving=scrollState!=android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE;
+                setGlassBackdropContinuous(moving);
+                if(!moving)requestGlassBackdropRefresh();
             }
             public void onScroll(android.widget.AbsListView view,int firstVisibleItem,int visibleItemCount,int totalItemCount){
-                if(view.getScrollY()!=0 || firstVisibleItem>=0)refreshGlassBackdrops();
+                if(view.getScrollState()!=android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)requestGlassBackdropRefresh();
             }
         });
         list.setOnItemClickListener((a,v,p,id)->startLibraryQueue(tracks.indexOf(adapter.getItemTrack(p))));
@@ -639,33 +651,48 @@ public class MainActivity extends Activity {
     private boolean handleMiniPlayerTouch(android.view.MotionEvent event){
         switch(event.getActionMasked()){
             case android.view.MotionEvent.ACTION_DOWN:
-                morphTouchDownY=event.getRawY();morphTouchMoved=false;morphProgress=0f;return true;
+                morphTouchDownY=event.getRawY();
+                morphTouchMoved=false;
+                morphProgress=0f;
+                morphGestureTravel=Math.max(dp(240),miniPlayerBar!=null?miniPlayerBar.getY():dp(240));
+                if(morphVelocityTracker!=null)morphVelocityTracker.recycle();
+                morphVelocityTracker=android.view.VelocityTracker.obtain();
+                morphVelocityTracker.addMovement(event);
+                return true;
             case android.view.MotionEvent.ACTION_MOVE:{
-                float pull=morphTouchDownY-event.getRawY();
-                if(pull>dp(6)&&!morphTouchMoved){
+                if(morphVelocityTracker!=null)morphVelocityTracker.addMovement(event);
+                float upward=morphTouchDownY-event.getRawY();
+                if(upward>dp(24)&&!morphTouchMoved){
                     morphTouchMoved=true;
                     if(!morphOverlayReady&&!morphPreparing)prepareMorphGesture(true);
                 }
-                // Keep tracking after the direction reverses. A downward pull must
-                // continuously rewind an in-progress opening morph instead of freezing it.
                 if(morphTouchMoved){
-                    morphProgress=Math.max(0f,Math.min(1f,pull/Math.max(dp(260),getResources().getDisplayMetrics().heightPixels*.56f)));
+                    float travel=Math.max(dp(240),morphGestureTravel);
+                    morphProgress=Math.max(0f,Math.min(1f,(upward-dp(24))/Math.max(dp(1),travel-dp(24))));
                     applyMorphGestureProgress();
                 }
                 return true;
             }
             case android.view.MotionEvent.ACTION_UP:{
-                // Once a drag has started, decide from the current morph progress,
-                // not the final finger direction. The finger may have crossed the
-                // starting point while reversing; treating that as a tap can leave
-                // the in-flight transition in a half-prepared state.
-                if(morphTouchMoved)finishMorphGesture(morphProgress>=0.30f?1f:0f);
-                else expandPlayer();
-                morphTouchMoved=false;return true;
+                if(morphVelocityTracker!=null){
+                    morphVelocityTracker.addMovement(event);
+                    morphVelocityTracker.computeCurrentVelocity(1000);
+                }
+                if(morphTouchMoved){
+                    float velocity=morphVelocityTracker!=null?morphVelocityTracker.getYVelocity():0f;
+                    float threshold=dp(1000);
+                    float target=velocity>=threshold?0f:(velocity<=-threshold?1f:(morphProgress>=0.25f?1f:0f));
+                    finishMorphGesture(target);
+                }else expandPlayer();
+                morphTouchMoved=false;
+                if(morphVelocityTracker!=null){morphVelocityTracker.recycle();morphVelocityTracker=null;}
+                return true;
             }
             case android.view.MotionEvent.ACTION_CANCEL:
                 if(morphTouchMoved||morphPreparing)finishMorphGesture(0f);
-                morphTouchMoved=false;return true;
+                morphTouchMoved=false;
+                if(morphVelocityTracker!=null){morphVelocityTracker.recycle();morphVelocityTracker=null;}
+                return true;
         }
         return true;
     }
@@ -673,169 +700,271 @@ public class MainActivity extends Activity {
     private boolean handleArtworkPullTouch(android.view.MotionEvent event){
         switch(event.getActionMasked()){
             case android.view.MotionEvent.ACTION_DOWN:
-                morphTouchDownY=event.getRawY();morphTouchMoved=false;morphProgress=0f;return true;
+                morphTouchDownY=event.getRawY();
+                morphTouchMoved=false;
+                morphProgress=1f;
+                morphGestureTravel=Math.max(dp(240),miniPlayerBar!=null?miniPlayerBar.getY():dp(240));
+                if(morphVelocityTracker!=null)morphVelocityTracker.recycle();
+                morphVelocityTracker=android.view.VelocityTracker.obtain();
+                morphVelocityTracker.addMovement(event);
+                return true;
             case android.view.MotionEvent.ACTION_MOVE:{
-                float pull=event.getRawY()-morphTouchDownY;
-                if(pull>dp(6)&&!morphTouchMoved){
+                if(morphVelocityTracker!=null)morphVelocityTracker.addMovement(event);
+                float downward=event.getRawY()-morphTouchDownY;
+                if(downward>dp(8)&&!morphTouchMoved){
                     morphTouchMoved=true;
                     if(!morphOverlayReady&&!morphPreparing)prepareMorphGesture(false);
                 }
-                // Reversing the downward gesture now rewinds the collapse continuously.
                 if(morphTouchMoved){
-                    morphProgress=Math.max(0f,Math.min(1f,pull/Math.max(dp(260),getResources().getDisplayMetrics().heightPixels*.56f)));
+                    float travel=Math.max(dp(240),morphGestureTravel);
+                    float closeProgress=Math.max(0f,Math.min(1f,(downward-dp(24))/Math.max(dp(1),travel-dp(24))));
+                    morphProgress=1f-closeProgress;
                     applyMorphGestureProgress();
                 }
                 return true;
             }
             case android.view.MotionEvent.ACTION_UP:{
-                // A reversed drag is still the same morph gesture even if the
-                // finger ends above its original threshold.
-                if(morphTouchMoved)finishMorphGesture(morphProgress>=0.30f?1f:0f);
-                else collapsePlayer();
-                morphTouchMoved=false;return true;
+                if(morphVelocityTracker!=null){
+                    morphVelocityTracker.addMovement(event);
+                    morphVelocityTracker.computeCurrentVelocity(1000);
+                }
+                if(morphTouchMoved){
+                    float velocity=morphVelocityTracker!=null?morphVelocityTracker.getYVelocity():0f;
+                    float closeDistance=1f-morphProgress;
+                    float target=(velocity<=-dp(420))?1f:((velocity>=dp(1250)||closeDistance>=0.25f)?0f:1f);
+                    finishMorphGesture(target);
+                }else collapsePlayer();
+                morphTouchMoved=false;
+                if(morphVelocityTracker!=null){morphVelocityTracker.recycle();morphVelocityTracker=null;}
+                return true;
             }
             case android.view.MotionEvent.ACTION_CANCEL:
-                if(morphTouchMoved||morphPreparing)finishMorphGesture(0f);
-                morphTouchMoved=false;return true;
+                if(morphTouchMoved||morphPreparing)finishMorphGesture(1f);
+                morphTouchMoved=false;
+                if(morphVelocityTracker!=null){morphVelocityTracker.recycle();morphVelocityTracker=null;}
+                return true;
         }
         return true;
     }
 
+    // Ported/adapted from Kifranei/Halcyon PlayerMorph.kt and MiniPlayerOpeningGesture.kt (Apache-2.0).
+    // This Java View implementation keeps one canonical 0..1 progress for both directions.
     private void prepareMorphGesture(boolean opening){
         if(root==null||expandedPage==null||miniPlayerBar==null||expandedArtworkFrame==null)return;
-        morphPreparing=true;morphOpening=opening;playerTransition=true;
+        final int generation=++morphGeneration;
+        if(morphGestureAnimator!=null){android.animation.ValueAnimator old=morphGestureAnimator;morphGestureAnimator=null;old.cancel();}
+        morphPreparing=true;morphFinishPending=false;morphOpening=opening;playerTransition=true;
         if(opening){
             setImmersivePlayerWindow(true);
             expandedPage.setVisibility(View.VISIBLE);
-            // Keep the destination surface hidden until its first morph clip is ready.
-            // Otherwise one frame exposes the full-screen player before the capsule reveal starts.
-            expandedPage.setAlpha(0f);
+            expandedPage.setAlpha(1f);
             expandedCover.setAlpha(0f);
-            if(expandedFooter!=null){expandedFooter.animate().cancel();expandedFooter.setVisibility(View.VISIBLE);expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp)+Math.max(expandedFooter.getHeight(),dp(120))+dp(32));expandedFooter.setAlpha(0f);}
+            if(expandedFooter!=null){
+                expandedFooter.animate().cancel();
+                expandedFooter.setVisibility(View.VISIBLE);
+                expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp)+Math.max(expandedFooter.getHeight(),dp(120))+dp(32));
+                expandedFooter.setAlpha(0f);
+            }
         }else{
-            expandedCover.setAlpha(0f);miniPlayerBar.setAlpha(0f);
-            if(expandedFooter!=null){expandedFooter.animate().cancel();expandedFooter.setVisibility(View.VISIBLE);expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp));expandedFooter.setAlpha(1f);}
+            expandedPage.setVisibility(View.VISIBLE);
+            expandedPage.setAlpha(1f);
+            expandedCover.setAlpha(0f);
+            miniPlayerBar.setAlpha(0f);
+            if(expandedFooter!=null){
+                expandedFooter.animate().cancel();
+                expandedFooter.setVisibility(View.VISIBLE);
+                expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp)+Math.max(expandedFooter.getHeight(),dp(120))+dp(32));
+                expandedFooter.setAlpha(1f);
+            }
         }
         root.post(()->{
+            if(generation!=morphGeneration)return;
             try{
-                int[] rp=new int[2],a=new int[2],b=new int[2];root.getLocationOnScreen(rp);
-                if(opening){miniPlayerBar.getLocationOnScreen(a);expandedArtworkFrame.getLocationOnScreen(b);}
-                else{expandedArtworkFrame.getLocationOnScreen(a);miniPlayerBar.getLocationOnScreen(b);}
+                int[] rp=new int[2],a=new int[2],b=new int[2],cp=new int[2];
+                root.getLocationOnScreen(rp);
+                miniPlayerBar.getLocationOnScreen(a);
+                expandedArtworkFrame.getLocationOnScreen(b);
+                cover.getLocationOnScreen(cp);
                 float ax=a[0]-rp[0],ay=a[1]-rp[1],bx=b[0]-rp[0],by=b[1]-rp[1];
-                int[] cp=new int[2];cover.getLocationOnScreen(cp);
                 float cx=cp[0]-rp[0],cy=cp[1]-rp[1];
                 float cw=Math.max(dp(1),cover.getWidth()),ch=Math.max(dp(1),cover.getHeight());
-                android.graphics.RectF miniCoverBounds=new android.graphics.RectF(cx,cy,cx+cw,cy+ch);
-                android.graphics.RectF miniPanelBounds=new android.graphics.RectF(ax,ay,ax+miniPlayerBar.getWidth(),ay+miniPlayerBar.getHeight());
-                android.graphics.RectF fullBounds=new android.graphics.RectF(0,0,root.getWidth(),root.getHeight());
-                morphFromBounds=opening?miniCoverBounds:new android.graphics.RectF(bx,by,bx+expandedArtworkFrame.getWidth(),by+expandedArtworkFrame.getHeight());
-                morphToBounds=opening?new android.graphics.RectF(bx,by,bx+expandedArtworkFrame.getWidth(),by+expandedArtworkFrame.getHeight()):miniCoverBounds;
-                morphPanelFrom=opening?miniPanelBounds:fullBounds;
-                morphPanelTo=opening?fullBounds:miniPanelBounds;
+                morphMiniCoverCorner=ch*.5f;
+                morphFromBounds=new android.graphics.RectF(cx,cy,cx+cw,cy+ch);
+                morphToBounds=new android.graphics.RectF(bx,by,bx+expandedArtworkFrame.getWidth(),by+expandedArtworkFrame.getHeight());
+                morphPanelFrom=new android.graphics.RectF(ax,ay,ax+miniPlayerBar.getWidth(),ay+miniPlayerBar.getHeight());
+                morphPanelTo=new android.graphics.RectF(0,0,root.getWidth(),root.getHeight());
+
+                // Snapshot the complete original pill once. The expanded page is clipped
+                // over it, so this preserves the real mini-player contents at progress 0.
+                if(morphMiniSnapshot!=null){
+                    root.removeView(morphMiniSnapshot);
+                    if(morphMiniSnapshot.getDrawable() instanceof BitmapDrawable){
+                        Bitmap oldBitmap=((BitmapDrawable)morphMiniSnapshot.getDrawable()).getBitmap();
+                        morphMiniSnapshot.setImageDrawable(null);
+                        if(oldBitmap!=null&&!oldBitmap.isRecycled())oldBitmap.recycle();
+                    }
+                    morphMiniSnapshot=null;
+                }
+                int oldVisibility=miniPlayerBar.getVisibility();
+                float oldAlpha=miniPlayerBar.getAlpha();
+                miniPlayerBar.setVisibility(View.VISIBLE);
+                miniPlayerBar.setAlpha(1f);
+                Bitmap pill=Bitmap.createBitmap(Math.max(1,miniPlayerBar.getWidth()),Math.max(1,miniPlayerBar.getHeight()),Bitmap.Config.ARGB_8888);
+                Canvas pillCanvas=new Canvas(pill);
+                miniPlayerBar.draw(pillCanvas);
+                miniPlayerBar.setAlpha(oldAlpha);
+                miniPlayerBar.setVisibility(oldVisibility);
+                morphMiniSnapshot=new ImageView(MainActivity.this);
+                morphMiniSnapshot.setScaleType(ImageView.ScaleType.FIT_XY);
+                morphMiniSnapshot.setImageBitmap(pill);
+                FrameLayout.LayoutParams pillLp=new FrameLayout.LayoutParams(Math.max(1,miniPlayerBar.getWidth()),Math.max(1,miniPlayerBar.getHeight()));
+                pillLp.leftMargin=Math.round(ax);pillLp.topMargin=Math.round(ay);
+                root.addView(morphMiniSnapshot,pillLp);
+
+                if(gestureMorph!=null)root.removeView(gestureMorph);
                 gestureMorph=new MorphCoverView(MainActivity.this);
                 gestureMorph.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                gestureMorph.setImageDrawable(opening?cover.getDrawable():expandedCover.getDrawable());
-                gestureMorph.setCornerRadius(dp(999));
-                android.graphics.RectF r=morphFromBounds;
+                android.graphics.drawable.Drawable art=cover.getDrawable()!=null?cover.getDrawable():expandedCover.getDrawable();
+                if(art!=null)gestureMorph.setImageDrawable(art);
+                else gestureMorph.setBackgroundColor(0xFF18263B);
+                gestureMorph.setCornerRadius(morphMiniCoverCorner);
+                android.graphics.RectF r=interpolateMorphRect(morphFromBounds,morphToBounds,morphProgress);
                 FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,Math.round(r.width())),Math.max(1,Math.round(r.height())));
                 lp.leftMargin=Math.round(r.left);lp.topMargin=Math.round(r.top);
                 root.addView(gestureMorph,lp);
                 morphOverlayReady=true;morphPreparing=false;
+                miniPlayerBar.setAlpha(0f);
                 if(currentTrackHiRes)animateHiResBadge(opening);
                 applyMorphGestureProgress();
-                if(morphFinishPending){float target=morphPendingTarget;morphFinishPending=false;finishMorphGesture(target);}
+                if(morphFinishPending){
+                    float target=morphPendingTarget;
+                    morphFinishPending=false;
+                    finishMorphGesture(target);
+                }
             }catch(Throwable error){
                 morphPreparing=false;morphFinishPending=false;playerTransition=false;
-                if(morphOpening){expandedCover.setAlpha(1f);expandedPage.setAlpha(1f);expandedPage.setVisibility(View.GONE);miniPlayerBar.setAlpha(1f);setImmersivePlayerWindow(false);}
-                else{expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);expandedPage.setAlpha(1f);}
+                if(morphMiniSnapshot!=null){root.removeView(morphMiniSnapshot);morphMiniSnapshot=null;}
+                if(gestureMorph!=null){root.removeView(gestureMorph);gestureMorph=null;}
+                expandedCover.setAlpha(1f);expandedPage.setAlpha(1f);
+                if(opening){expandedPage.setVisibility(View.GONE);miniPlayerBar.setAlpha(1f);setImmersivePlayerWindow(false);}
+                else{expandedPage.setVisibility(View.VISIBLE);miniPlayerBar.setAlpha(1f);}
             }
         });
     }
 
+    private android.graphics.RectF interpolateMorphRect(android.graphics.RectF start,android.graphics.RectF end,float p){
+        float t=Math.max(0f,Math.min(1f,p));
+        return new android.graphics.RectF(
+            start.left+(end.left-start.left)*t,
+            start.top+(end.top-start.top)*t,
+            start.right+(end.right-start.right)*t,
+            start.bottom+(end.bottom-start.bottom)*t
+        );
+    }
+
     private void applyMorphGestureProgress(){
-        if(!morphOverlayReady||gestureMorph==null||morphFromBounds==null||morphToBounds==null)return;
+        if(!morphOverlayReady||gestureMorph==null||morphFromBounds==null||morphToBounds==null||root==null)return;
         float p=Math.max(0f,Math.min(1f,morphProgress));
-        android.graphics.RectF r=new android.graphics.RectF(
-            morphFromBounds.left+(morphToBounds.left-morphFromBounds.left)*p,
-            morphFromBounds.top+(morphToBounds.top-morphFromBounds.top)*p,
-            morphFromBounds.right+(morphToBounds.right-morphFromBounds.right)*p,
-            morphFromBounds.bottom+(morphToBounds.bottom-morphFromBounds.bottom)*p);
+        // Halcyon's liquid surface: vertical edges lead, horizontal growth follows a t² curve.
+        float tx=p*p;
+        android.graphics.RectF panel=new android.graphics.RectF(
+            morphPanelFrom.left+(morphPanelTo.left-morphPanelFrom.left)*tx,
+            morphPanelFrom.top+(morphPanelTo.top-morphPanelFrom.top)*p,
+            morphPanelFrom.right+(morphPanelTo.right-morphPanelFrom.right)*tx,
+            morphPanelFrom.bottom+(morphPanelTo.bottom-morphPanelFrom.bottom)*p
+        );
+        morphPanelClipRect.set(Math.max(0f,panel.left),Math.max(0f,panel.top),
+            Math.min(root.getWidth(),panel.right),Math.min(root.getHeight(),panel.bottom));
+        morphPanelCorner=Math.max(0f,Math.min(miniPlayerBar.getHeight()*.5f,miniPlayerBar.getHeight()*.5f*(1f-p)));
+        expandedPage.setClipBounds(null);
+        expandedPage.invalidateOutline();
+
+        android.graphics.RectF art=interpolateMorphRect(morphFromBounds,morphToBounds,p);
         FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)gestureMorph.getLayoutParams();
-        lp.width=Math.max(1,Math.round(r.width()));lp.height=Math.max(1,Math.round(r.height()));
-        lp.leftMargin=Math.round(r.left);lp.topMargin=Math.round(r.top);gestureMorph.setLayoutParams(lp);
-        // Use one canonical shape timeline for both directions. Closing is
-        // the exact reverse of opening, including the cover and panel corners.
-        float shapeProgress=morphOpening?p:1f-p;
-        float corner;
-        if(shapeProgress<0.18f){float q=shapeProgress/0.18f;corner=dp(Math.max(8f,24f-16f*q));}
-        else{float q=(shapeProgress-0.18f)/0.82f;corner=dp(Math.max(0f,8f*(1f-q)));}
-        gestureMorph.setCornerRadius(corner);
-        if(morphPanelFrom!=null&&morphPanelTo!=null){
-            float l=morphPanelFrom.left+(morphPanelTo.left-morphPanelFrom.left)*p;
-            float t=morphPanelFrom.top+(morphPanelTo.top-morphPanelFrom.top)*p;
-            float rr=morphPanelFrom.right+(morphPanelTo.right-morphPanelFrom.right)*p;
-            float bb=morphPanelFrom.bottom+(morphPanelTo.bottom-morphPanelFrom.bottom)*p;
-            morphPanelClipRect.set(Math.max(0,l),Math.max(0,t),Math.min(root.getWidth(),rr),Math.min(root.getHeight(),bb));
-            // The whole expanded surface is clipped to a continuously morphing round-rect.
-            // This keeps the mini-player capsule corners visible instead of flashing to square.
-            morphPanelCorner=dp((Math.min(miniPlayerBar.getWidth(),miniPlayerBar.getHeight())*.5f)*shapeProgress);
-            expandedPage.setClipBounds(null);
-            expandedPage.invalidateOutline();
-            if(expandedFooter!=null){
-                float base=dp(immersiveFooterOffsetDp);
-                float offscreen=Math.max(expandedFooter.getHeight(),dp(120))+dp(32);
-                float hidden=base+offscreen;
-                expandedFooter.setTranslationY(morphOpening?hidden+(base-hidden)*p:base+(hidden-base)*p);
-                expandedFooter.setAlpha(morphOpening?p:1f-p);
-            }
-        }
-        if(morphOpening){
-            miniPlayerBar.setAlpha(1f-p);
-            expandedPage.setAlpha(1f);
-            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(1f);
-        }else{
-            miniPlayerBar.setAlpha(p);
-            expandedPage.setAlpha(1f);
-            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(1f);
+        lp.width=Math.max(1,Math.round(art.width()));
+        lp.height=Math.max(1,Math.round(art.height()));
+        lp.leftMargin=Math.round(art.left);
+        lp.topMargin=Math.round(art.top);
+        gestureMorph.setLayoutParams(lp);
+        gestureMorph.setCornerRadius(morphMiniCoverCorner*(1f-p));
+
+        // The real pill snapshot hands its content to the expanding page without a blank frame.
+        if(morphMiniSnapshot!=null)morphMiniSnapshot.setAlpha(1f-p);
+        miniPlayerBar.setAlpha(0f);
+        expandedPage.setAlpha(1f);
+        expandedCover.setAlpha(0f);
+        if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(backgroundUri==null?p:0f);
+        if(expandedFooter!=null){
+            float base=dp(immersiveFooterOffsetDp);
+            float hidden=base+Math.max(expandedFooter.getHeight(),dp(120))+dp(32);
+            expandedFooter.setVisibility(View.VISIBLE);
+            expandedFooter.setTranslationY(hidden+(base-hidden)*p);
+            expandedFooter.setAlpha(p);
         }
     }
 
     private void finishMorphGesture(float target){
+        target=Math.max(0f,Math.min(1f,target));
         if(!morphOverlayReady){
             if(morphPreparing){morphFinishPending=true;morphPendingTarget=target;return;}
             playerTransition=false;return;
         }
-        if(morphGestureAnimator!=null){android.animation.ValueAnimator old=morphGestureAnimator;morphGestureAnimator=null;old.cancel();}
+        if(morphGestureAnimator!=null){
+            android.animation.ValueAnimator old=morphGestureAnimator;
+            morphGestureAnimator=null;
+            old.cancel();
+        }
         if(artworkZoomAnimator!=null){artworkZoomAnimator.cancel();artworkZoomAnimator=null;}
-        float from=morphProgress;
-        android.animation.ValueAnimator animator=android.animation.ValueAnimator.ofFloat(from,target);
-        animator.setDuration(Math.max(90,(long)(360*Math.abs(target-from))));
-        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        animator.addUpdateListener(a->{morphProgress=(Float)a.getAnimatedValue();applyMorphGestureProgress();});
+        final float destination=target;
+        final int generation=morphGeneration;
+        android.animation.ValueAnimator animator=android.animation.ValueAnimator.ofFloat(morphProgress,destination);
+        animator.setDuration(Math.max(100L,(long)(460L*Math.abs(destination-morphProgress))));
+        animator.setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f));
+        animator.addUpdateListener(a->{
+            if(generation!=morphGeneration)return;
+            morphProgress=(Float)a.getAnimatedValue();
+            applyMorphGestureProgress();
+        });
         morphGestureAnimator=animator;
         animator.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator animation){
-                if(morphGestureAnimator!=animation)return;
+                if(morphGestureAnimator!=animation||generation!=morphGeneration)return;
                 morphGestureAnimator=null;
                 if(gestureMorph!=null){root.removeView(gestureMorph);gestureMorph=null;}
-                morphOverlayReady=false;morphPreparing=false;
-                if(target>=1f){
-                    if(morphOpening){
-                        expandedCover.setAlpha(1f);expandedPage.setAlpha(1f);expandedPage.setClipBounds(null);miniPlayerBar.setAlpha(1f);
-                    }else{
-                        expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
-                        expandedPage.setClipBounds(null);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
-                        applyArtworkZoom(0f);setImmersivePlayerWindow(false);
+                if(morphMiniSnapshot!=null){
+                    root.removeView(morphMiniSnapshot);
+                    if(morphMiniSnapshot.getDrawable() instanceof BitmapDrawable){
+                        Bitmap b=((BitmapDrawable)morphMiniSnapshot.getDrawable()).getBitmap();
+                        morphMiniSnapshot.setImageDrawable(null);
+                        if(b!=null&&!b.isRecycled())b.recycle();
+                    }
+                    morphMiniSnapshot=null;
+                }
+                morphOverlayReady=false;morphPreparing=false;morphFinishPending=false;
+                morphPanelClipRect.setEmpty();morphPanelCorner=0f;
+                expandedPage.setClipBounds(null);expandedPage.invalidateOutline();
+                expandedPage.setAlpha(1f);expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
+                if(destination>=1f){
+                    expandedPage.setVisibility(View.VISIBLE);
+                    morphProgress=1f;
+                    if(expandedFooter!=null){
+                        expandedFooter.setVisibility(View.VISIBLE);
+                        expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp));
+                        expandedFooter.setAlpha(1f);
                     }
                 }else{
-                    if(morphOpening){
-                        expandedCover.setAlpha(1f);expandedPage.setClipBounds(null);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
-                        miniPlayerBar.setAlpha(1f);setImmersivePlayerWindow(false);
-                    }else{
-                        expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);expandedPage.setClipBounds(null);expandedPage.setAlpha(1f);
+                    expandedPage.setVisibility(View.GONE);
+                    morphProgress=0f;
+                    if(expandedFooter!=null){
+                        expandedFooter.setVisibility(View.VISIBLE);
+                        expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp)+Math.max(expandedFooter.getHeight(),dp(120))+dp(32));
+                        expandedFooter.setAlpha(0f);
                     }
+                    applyArtworkZoom(0f);
+                    setImmersivePlayerWindow(false);
                 }
-                playerTransition=false;morphProgress=0f;
+                playerTransition=false;
+                requestGlassBackdropRefresh();
             }
         });
         animator.start();
@@ -1112,13 +1241,19 @@ public class MainActivity extends Activity {
     }
     private void expandPlayer(){
         if(expandedPage==null||expandedPage.getVisibility()==View.VISIBLE||playerTransition)return;
-        morphProgress=0f;prepareMorphGesture(true);
-        root.postDelayed(()->finishMorphGesture(1f),24);
+        morphProgress=0f;
+        prepareMorphGesture(true);
+        morphFinishPending=true;
+        morphPendingTarget=1f;
+        if(morphOverlayReady){morphFinishPending=false;finishMorphGesture(1f);}
     }
     private void collapsePlayer(){
         if(expandedPage==null||expandedPage.getVisibility()!=View.VISIBLE||playerTransition)return;
-        morphProgress=0f;prepareMorphGesture(false);
-        root.postDelayed(()->finishMorphGesture(1f),24);
+        morphProgress=1f;
+        prepareMorphGesture(false);
+        morphFinishPending=true;
+        morphPendingTarget=0f;
+        if(morphOverlayReady){morphFinishPending=false;finishMorphGesture(0f);}
     }
     private void scheduleLyricImmersion(){
         if(expandedFooter==null)return;
@@ -1143,7 +1278,21 @@ public class MainActivity extends Activity {
         expandedFooter.animate().translationY(0f).alpha(1f).setDuration(240)
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->showPlayerMode()).start();
     }
-    @Override public void onBackPressed(){if(usbExclusivePage!=null){closeUsbExclusiveWindow();return;}if(settingsOpen){closeSettingsPage();return;}if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){if(expandedSubMode==1){revealFooterThenCover();}else if(expandedSubMode!=0){showPlayerMode();}else collapsePlayer();return;}super.onBackPressed();}
+    @Override public void onBackPressed(){
+        if(usbExclusivePage!=null){closeUsbExclusiveWindow();return;}
+        if(settingsOpen){closeSettingsPage();return;}
+        if(playerTransition&&morphOverlayReady){
+            finishMorphGesture(morphProgress>=0.5f?0f:1f);
+            return;
+        }
+        if(expandedPage!=null&&expandedPage.getVisibility()==View.VISIBLE){
+            if(expandedSubMode==1){revealFooterThenCover();}
+            else if(expandedSubMode!=0){showPlayerMode();}
+            else collapsePlayer();
+            return;
+        }
+        super.onBackPressed();
+    }
 
     private void refreshExpandedLyrics(){
         if(expandedTitle==null)return;
@@ -1738,32 +1887,159 @@ public class MainActivity extends Activity {
         return d;
     }
     private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }    private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
-        private final Bitmap bitmap; private final float radius; private final int strength;
+        private Bitmap bitmap;
+        private android.graphics.Rect sourceRect=new android.graphics.Rect();
+        private final float radius;
+        private final float blurRadius;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        BackdropGlassDrawable(Bitmap b,float r,int v){bitmap=b;radius=dp(r);strength=v;}
+        private int drawableAlpha=255;
+        private android.graphics.ColorFilter colorFilter;
+        BackdropGlassDrawable(float radiusDp,float blurDp){
+            radius=dp(radiusDp);
+            blurRadius=dp(blurDp);
+        }
+        void update(Bitmap shared,android.graphics.Rect src){
+            bitmap=shared;
+            sourceRect.set(src);
+            invalidateSelf();
+        }
         @Override public void draw(Canvas canvas){
-            Rect b=getBounds();if(b.isEmpty())return;
-            Path path=new Path();path.addRoundRect(new RectF(b),radius,radius,Path.Direction.CW);
-            int save=canvas.save();canvas.clipPath(path);
-            if(bitmap!=null&&!bitmap.isRecycled()){
-                float dispersion=(glassRefraction/100f)*3.2f;
-                paint.setAlpha(22);paint.setColorFilter(new android.graphics.PorterDuffColorFilter(0x66A9DFFF,android.graphics.PorterDuff.Mode.SRC_ATOP));
-                canvas.drawBitmap(bitmap,null,new RectF(b.left-dispersion,b.top,b.right-dispersion,b.bottom),paint);
-                paint.setColorFilter(new android.graphics.PorterDuffColorFilter(0x55FFB8D2,android.graphics.PorterDuff.Mode.SRC_ATOP));
-                canvas.drawBitmap(bitmap,null,new RectF(b.left+dispersion,b.top,b.right+dispersion,b.bottom),paint);
-                paint.setColorFilter(null);paint.setAlpha(255);canvas.drawBitmap(bitmap,null,b,paint);
+            Rect b=getBounds();
+            if(b.isEmpty())return;
+            Path path=new Path();
+            path.addRoundRect(new RectF(b),radius,radius,Path.Direction.CW);
+            int save=canvas.save();
+            canvas.clipPath(path);
+            if(bitmap!=null&&!bitmap.isRecycled()&&!sourceRect.isEmpty()){
+                if(Build.VERSION.SDK_INT>=31){
+                    paint.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                        Math.max(1f,blurRadius),Math.max(1f,blurRadius),android.graphics.Shader.TileMode.CLAMP));
+                }
+                paint.setAlpha(Math.min(255,drawableAlpha));
+                paint.setColorFilter(new android.graphics.PorterDuffColorFilter(0x55A9DFFF,android.graphics.PorterDuff.Mode.SRC_ATOP));
+                float dispersion=dp(glassRefraction/100f*2.2f);
+                if(dispersion>0f){
+                    canvas.drawBitmap(bitmap,sourceRect,new RectF(b.left-dispersion,b.top,b.right-dispersion,b.bottom),paint);
+                    paint.setColorFilter(new android.graphics.PorterDuffColorFilter(0x44FFB8D2,android.graphics.PorterDuff.Mode.SRC_ATOP));
+                    canvas.drawBitmap(bitmap,sourceRect,new RectF(b.left+dispersion,b.top,b.right+dispersion,b.bottom),paint);
+                }
+                paint.setColorFilter(colorFilter);
+                canvas.drawBitmap(bitmap,sourceRect,new RectF(b),paint);
+                if(Build.VERSION.SDK_INT>=31)paint.setRenderEffect(null);
+                paint.setColorFilter(null);
+                paint.setAlpha(255);
             }
-            paint.setShader(null);paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.argb(28+glassTransparency*82/100,43,51,61));
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(Math.min(230,28+glassTransparency*82/100),43,51,61));
             canvas.drawRoundRect(new RectF(b),radius,radius,paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1));
             paint.setColor(Color.argb(55+glassTransparency*85/100,170,184,198));
             canvas.drawRoundRect(new RectF(b.left+dp(.5f),b.top+dp(.5f),b.right-dp(.5f),b.bottom-dp(.5f)),radius,radius,paint);
-            paint.setStyle(Paint.Style.FILL);canvas.restoreToCount(save);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.restoreToCount(save);
         }
-        @Override public void setAlpha(int a){paint.setAlpha(a);invalidateSelf();}
-        @Override public void setColorFilter(android.graphics.ColorFilter f){paint.setColorFilter(f);invalidateSelf();}
+        @Override public void setAlpha(int a){drawableAlpha=a;invalidateSelf();}
+        @Override public void setColorFilter(android.graphics.ColorFilter f){colorFilter=f;invalidateSelf();}
         @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
+
+    private void requestGlassBackdropRefresh(){
+        glassBackdropDirty=true;
+        if(root==null||glassBackdropScheduled)return;
+        glassBackdropScheduled=true;
+        android.view.Choreographer.getInstance().postFrameCallback(glassFrameCallback);
+    }
+
+    private void setGlassBackdropContinuous(boolean continuous){
+        glassBackdropContinuous=continuous;
+        if(continuous)requestGlassBackdropRefresh();
+        else requestGlassBackdropRefresh();
+    }
+
+    private final android.view.Choreographer.FrameCallback glassFrameCallback=new android.view.Choreographer.FrameCallback(){
+        @Override public void doFrame(long frameTimeNanos){
+            if(root==null){glassBackdropScheduled=false;return;}
+            if(!glassBackdropContinuous&&!glassBackdropDirty){glassBackdropScheduled=false;return;}
+            if(glassBackdropDirty||frameTimeNanos-lastGlassCaptureNs>=33_000_000L){
+                captureGlassBackdropFrame();
+                lastGlassCaptureNs=frameTimeNanos;
+                glassBackdropDirty=false;
+            }
+            if(glassBackdropContinuous){
+                android.view.Choreographer.getInstance().postFrameCallback(this);
+            }else{
+                glassBackdropScheduled=false;
+            }
+        }
+    };
+
+    private void captureGlassBackdropFrame(){
+        if(root==null||root.getWidth()<=0||root.getHeight()<=0)return;
+        ArrayList<View> targets=new ArrayList<View>();
+        if(miniPlayerBar!=null&&miniPlayerBar.getWidth()>0)targets.add(miniPlayerBar);
+        if(glassNav!=null&&glassNav.getWidth()>0)targets.add(glassNav);
+        if(glassSource!=null&&glassSource.getWidth()>0)targets.add(glassSource);
+        if(glassSearch!=null&&glassSearch.getWidth()>0)targets.add(glassSearch);
+        if(glassSettingsPanel!=null&&glassSettingsPanel.getWidth()>0&&glassSettingsPanel.isShown())targets.add(glassSettingsPanel);
+        if(targets.isEmpty())return;
+        float scale=Math.min(1f,480f/Math.max(1,root.getWidth()));
+        int bw=Math.max(1,Math.round(root.getWidth()*scale));
+        int bh=Math.max(1,Math.round(root.getHeight()*scale));
+        if(glassSnapshot==null||glassSnapshot.isRecycled()||glassSnapshot.getWidth()!=bw||glassSnapshot.getHeight()!=bh){
+            if(glassSnapshot!=null&&!glassSnapshot.isRecycled())glassSnapshot.recycle();
+            glassSnapshot=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);
+        }
+        glassSnapshotScale=scale;
+        ArrayList<Integer> visibility=new ArrayList<Integer>(targets.size());
+        for(View v:targets){visibility.add(v.getVisibility());v.setVisibility(View.INVISIBLE);}
+        try{
+            Canvas c=new Canvas(glassSnapshot);
+            c.drawColor(Color.TRANSPARENT,android.graphics.PorterDuff.Mode.CLEAR);
+            c.scale(scale,scale);
+            root.draw(c);
+        }catch(Throwable ignored){
+            return;
+        }finally{
+            for(int i=0;i<targets.size();i++)targets.get(i).setVisibility(visibility.get(i));
+        }
+        int[] rp=new int[2];
+        root.getLocationOnScreen(rp);
+        for(View v:targets){
+            int[] pos=new int[2];
+            v.getLocationOnScreen(pos);
+            int l=Math.max(0,Math.round((pos[0]-rp[0])*scale));
+            int t=Math.max(0,Math.round((pos[1]-rp[1])*scale));
+            int rr=Math.min(bw,Math.round(l+v.getWidth()*scale));
+            int bb=Math.min(bh,Math.round(t+v.getHeight()*scale));
+            if(rr<=l||bb<=t)continue;
+            android.graphics.Rect src=new android.graphics.Rect(l,t,rr,bb);
+            float radius=(v==miniPlayerBar||v==glassNav)?999f:(v==glassSource?18f:(v==glassSearch?24f:22f));
+            float strength=v==glassSettingsPanel?settingsGlassStrength:glassStrength;
+            float blurDp=Math.max(2f,strength*.22f);
+            BackdropGlassDrawable drawable=glassDrawables.get(v);
+            if(drawable==null){
+                drawable=new BackdropGlassDrawable(radius,blurDp);
+                glassDrawables.put(v,drawable);
+                v.setBackground(drawable);
+            }
+            drawable.update(glassSnapshot,src);
+        }
+    }
+
+    private void refreshGlassBackdrops(){requestGlassBackdropRefresh();}
+
+    private Bitmap blurBackdrop(Bitmap source,float radius){
+        android.renderscript.RenderScript rs=null;
+        try{
+            rs=android.renderscript.RenderScript.create(this);
+            android.renderscript.Allocation input=android.renderscript.Allocation.createFromBitmap(rs,source);
+            android.renderscript.Allocation output=android.renderscript.Allocation.createTyped(rs,input.getType());
+            android.renderscript.ScriptIntrinsicBlur blur=android.renderscript.ScriptIntrinsicBlur.create(rs,android.renderscript.Element.U8_4(rs));
+            blur.setRadius(Math.min(25f,Math.max(1f,radius)));blur.setInput(input);blur.forEach(output);
+            Bitmap result=Bitmap.createBitmap(source.getWidth(),source.getHeight(),Bitmap.Config.ARGB_8888);
+            output.copyTo(result);blur.destroy();input.destroy();output.destroy();rs.destroy();source.recycle();return result;
+        }catch(Throwable e){if(rs!=null)try{rs.destroy();}catch(Throwable ignored){}return source;}
     }
     private void refreshGlassBackdrops(){
         if(root==null)return;
