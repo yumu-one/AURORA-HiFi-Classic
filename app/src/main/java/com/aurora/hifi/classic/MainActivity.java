@@ -97,8 +97,6 @@ public class MainActivity extends Activity {
     private float glassSnapshotScale=1f;
     private boolean glassBackdropContinuous=false,glassBackdropScheduled=false,glassBackdropDirty=true;
     private long lastGlassCaptureNs=0L;
-    private Object glassBackdropNode;
-    private int glassBackdropNodeWidth=0,glassBackdropNodeHeight=0;
     private final java.util.IdentityHashMap<View,BackdropGlassDrawable> glassDrawables=new java.util.IdentityHashMap<View,BackdropGlassDrawable>();
     private ListView list;
     private MediaPlayer player;
@@ -1932,53 +1930,47 @@ public class MainActivity extends Activity {
         d.setStroke(dp(1),Color.argb(edge,151,164,177));
         return d;
     }
-    private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }    private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
+    private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }    /**
+     * Bitmap-backed glass surface. The backdrop is captured independently from the
+     * target views, so it cannot form a cyclic RenderNode reference in HWUI.
+     */
+    private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
         private Bitmap bitmap;
-        private android.graphics.Rect sourceRect=new android.graphics.Rect();
-        private float radius,blurRadius;
+        private final android.graphics.Rect sourceRect=new android.graphics.Rect();
+        private float radius;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        private Object blurNode;
-        private Object liveBackdropNode;
         private int drawableAlpha=255;
         private android.graphics.ColorFilter colorFilter;
-        private int offsetX=0,offsetY=0,nodeWidth=0,nodeHeight=0;
-        private boolean gpuBackdrop=false;
-        BackdropGlassDrawable(float radiusDp,float blurDp){
-            radius=dp(radiusDp);
-            blurRadius=dp(blurDp);
-        }
+        BackdropGlassDrawable(float radiusDp,float blurDp){radius=dp(radiusDp);}
         void update(Bitmap shared,android.graphics.Rect src,float radiusDp,float blurDp){
-            bitmap=shared;sourceRect.set(src);gpuBackdrop=false;liveBackdropNode=null;
-            radius=dp(radiusDp);blurRadius=dp(blurDp);invalidateSelf();
-        }
-        void updateLive(Object shared,int x,int y,int width,int height,float radiusDp,float blurDp){
-            bitmap=null;sourceRect.setEmpty();offsetX=x;offsetY=y;
-            radius=dp(radiusDp);blurRadius=dp(blurDp);liveBackdropNode=shared;gpuBackdrop=shared!=null;
-            if(shared!=null&&Build.VERSION.SDK_INT>=31){
-                blurNode=Api31GlassBackdrop.updateBlurredNode(shared,blurNode,width,height,blurRadius);
-            }
+            bitmap=shared;
+            sourceRect.set(src);
+            radius=dp(radiusDp);
             invalidateSelf();
         }
         @Override public void draw(Canvas canvas){
             Rect b=getBounds();
             if(b.isEmpty())return;
-            Path path=new Path();path.addRoundRect(new RectF(b),radius,radius,Path.Direction.CW);
-            int save=canvas.save();canvas.clipPath(path);
-            if(gpuBackdrop&&blurNode!=null&&Build.VERSION.SDK_INT>=31){
-                Api31GlassBackdrop.draw(canvas,blurNode,offsetX,offsetY);
-            }else if(bitmap!=null&&!bitmap.isRecycled()&&!sourceRect.isEmpty()){
+            Path path=new Path();
+            path.addRoundRect(new RectF(b),radius,radius,Path.Direction.CW);
+            int save=canvas.save();
+            canvas.clipPath(path);
+            if(bitmap!=null&&!bitmap.isRecycled()&&!sourceRect.isEmpty()){
                 paint.setAlpha(Math.min(255,drawableAlpha));
                 paint.setColorFilter(colorFilter);
                 canvas.drawBitmap(bitmap,sourceRect,new RectF(b),paint);
-                paint.setColorFilter(null);paint.setAlpha(255);
+                paint.setColorFilter(null);
+                paint.setAlpha(255);
             }
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.argb(Math.min(230,28+glassTransparency*82/100),43,51,61));
+            paint.setColor(Color.argb(Math.min(210,20+glassTransparency*60/100),43,51,61));
             canvas.drawRoundRect(new RectF(b),radius,radius,paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));
-            paint.setColor(Color.argb(55+glassTransparency*85/100,170,184,198));
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1));
+            paint.setColor(Color.argb(48+glassTransparency*72/100,170,184,198));
             canvas.drawRoundRect(new RectF(b.left+dp(.5f),b.top+dp(.5f),b.right-dp(.5f),b.bottom-dp(.5f)),radius,radius,paint);
-            paint.setStyle(Paint.Style.FILL);canvas.restoreToCount(save);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.restoreToCount(save);
         }
         @Override public void setAlpha(int a){drawableAlpha=a;invalidateSelf();}
         @Override public void setColorFilter(android.graphics.ColorFilter f){colorFilter=f;invalidateSelf();}
@@ -2024,40 +2016,48 @@ public class MainActivity extends Activity {
         if(glassSearch!=null&&glassSearch.getWidth()>0)targets.add(glassSearch);
         if(glassSettingsPanel!=null&&glassSettingsPanel.getWidth()>0&&glassSettingsPanel.isShown())targets.add(glassSettingsPanel);
         if(targets.isEmpty())return;
+
+        float scale=Math.min(1f,480f/Math.max(1,root.getWidth()));
+        int bw=Math.max(1,Math.round(root.getWidth()*scale));
+        int bh=Math.max(1,Math.round(root.getHeight()*scale));
+        if(glassSnapshot==null||glassSnapshot.isRecycled()||glassSnapshot.getWidth()!=bw||glassSnapshot.getHeight()!=bh){
+            if(glassSnapshot!=null&&!glassSnapshot.isRecycled())glassSnapshot.recycle();
+            if(glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled())glassBlurSnapshot.recycle();
+            glassBlurSnapshot=null;
+            glassSnapshot=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);
+        }
+        glassSnapshotScale=scale;
         ArrayList<Integer> visibility=new ArrayList<Integer>(targets.size());
         for(View v:targets){visibility.add(v.getVisibility());v.setVisibility(View.INVISIBLE);}
-        int rootWidth=root.getWidth(),rootHeight=root.getHeight();
-        int[] rp=new int[2];root.getLocationOnScreen(rp);
         try{
-            if(Build.VERSION.SDK_INT>=31){
-                glassBackdropNode=Api31GlassBackdrop.capture(root,glassBackdropNode,rootWidth,rootHeight);
-                glassBackdropNodeWidth=rootWidth;glassBackdropNodeHeight=rootHeight;
-            }else{
-                float scale=Math.min(1f,480f/Math.max(1,rootWidth));
-                int bw=Math.max(1,Math.round(rootWidth*scale));
-                int bh=Math.max(1,Math.round(rootHeight*scale));
-                if(glassSnapshot==null||glassSnapshot.isRecycled()||glassSnapshot.getWidth()!=bw||glassSnapshot.getHeight()!=bh){
-                    if(glassSnapshot!=null&&!glassSnapshot.isRecycled())glassSnapshot.recycle();
-                    if(glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled())glassBlurSnapshot.recycle();
-                    glassBlurSnapshot=null;glassSnapshot=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);
-                }
-                glassSnapshotScale=scale;
-                Canvas c=new Canvas(glassSnapshot);c.drawColor(Color.TRANSPARENT,android.graphics.PorterDuff.Mode.CLEAR);c.scale(scale,scale);root.draw(c);
-                Bitmap fallback=glassSnapshot.copy(Bitmap.Config.ARGB_8888,false);
-                Bitmap blurred=blurBackdrop(fallback,Math.max(2f,glassStrength*.22f*scale));
-                if(glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled())glassBlurSnapshot.recycle();
-                glassBlurSnapshot=blurred;
-            }
+            Canvas captureCanvas=new Canvas(glassSnapshot);
+            captureCanvas.drawColor(Color.TRANSPARENT,android.graphics.PorterDuff.Mode.CLEAR);
+            captureCanvas.scale(scale,scale);
+            root.draw(captureCanvas);
         }catch(Throwable captureError){
             return;
         }finally{
             for(int i=0;i<targets.size();i++)targets.get(i).setVisibility(visibility.get(i));
         }
-        float scale=Build.VERSION.SDK_INT>=31?1f:glassSnapshotScale;
-        int bw=Build.VERSION.SDK_INT>=31?rootWidth:glassSnapshot.getWidth();
-        int bh=Build.VERSION.SDK_INT>=31?rootHeight:glassSnapshot.getHeight();
+
+        Bitmap blurInput=null;
+        try{
+            blurInput=glassSnapshot.copy(Bitmap.Config.ARGB_8888,false);
+            Bitmap blurred=blurBackdrop(blurInput,Math.max(2f,glassStrength*.22f*scale));
+            blurInput=null; // blurBackdrop owns/recycles the input on success.
+            if(glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled())glassBlurSnapshot.recycle();
+            glassBlurSnapshot=blurred;
+        }catch(Throwable blurError){
+            if(blurInput!=null&&!blurInput.isRecycled())blurInput.recycle();
+            glassBlurSnapshot=glassSnapshot;
+        }
+
+        int[] rp=new int[2];
+        root.getLocationOnScreen(rp);
+        Bitmap liveBackdrop=glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled()?glassBlurSnapshot:glassSnapshot;
         for(View v:targets){
-            int[] pos=new int[2];v.getLocationOnScreen(pos);
+            int[] pos=new int[2];
+            v.getLocationOnScreen(pos);
             int l=Math.max(0,Math.round((pos[0]-rp[0])*scale));
             int t=Math.max(0,Math.round((pos[1]-rp[1])*scale));
             int rr=Math.min(bw,Math.round(l+v.getWidth()*scale));
@@ -2065,15 +2065,14 @@ public class MainActivity extends Activity {
             if(rr<=l||bb<=t)continue;
             android.graphics.Rect src=new android.graphics.Rect(l,t,rr,bb);
             float radius=(v==miniPlayerBar||v==glassNav)?999f:(v==glassSource?18f:(v==glassSearch?24f:22f));
-            float strength=v==glassSettingsPanel?settingsGlassStrength:glassStrength;
-            float blurDp=Math.max(2f,strength*.22f);
+            float blurDp=Math.max(2f,(v==glassSettingsPanel?settingsGlassStrength:glassStrength)*.22f);
             BackdropGlassDrawable drawable=glassDrawables.get(v);
-            if(drawable==null){drawable=new BackdropGlassDrawable(radius,blurDp);glassDrawables.put(v,drawable);v.setBackground(drawable);}
-            if(Build.VERSION.SDK_INT>=31){
-                drawable.updateLive(glassBackdropNode,pos[0]-rp[0],pos[1]-rp[1],rootWidth,rootHeight,radius,blurDp);
-            }else{
-                drawable.update(glassBlurSnapshot,src,radius,blurDp);
+            if(drawable==null){
+                drawable=new BackdropGlassDrawable(radius,blurDp);
+                glassDrawables.put(v,drawable);
+                v.setBackground(drawable);
             }
+            drawable.update(liveBackdrop,src,radius,blurDp);
         }
     }
 
