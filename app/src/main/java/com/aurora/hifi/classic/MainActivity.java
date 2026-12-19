@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
     private void setPlaybackIcon(TextView view,boolean playing){if(view instanceof AppleStyleIcon)((AppleStyleIcon)view).setGlyph(playing?"pause":"play");else if(view!=null)view.setText(playing?"Ⅱ":"▶");}
 
     private MorphCoverView transitionCover;
-    private Bitmap currentArtworkBackdrop;
+    private Bitmap currentArtworkBackdrop, backgroundLayerBitmap;
     private int rawArtworkAccent=0xFFD4DCE4;
 
     @Override public void onCreate(Bundle b){
@@ -1368,7 +1368,7 @@ public class MainActivity extends Activity {
         expandedTitle.setText(playbackQueue.getCurrentTrack()!=null?playbackQueue.getCurrentTrack().title:"尚未播放");
         expandedArtist.setText(playbackQueue.getCurrentTrack()!=null&&playbackQueue.getCurrentTrack().artist!=null?playbackQueue.getCurrentTrack().artist:"本地音乐");
         expandedCover.setImageDrawable(cover==null?null:cover.getDrawable());
-        if(currentArtworkBackdrop!=null)expandedBackground.setImageBitmap(currentArtworkBackdrop);else{expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
+        if(backgroundLayerBitmap!=null)expandedBackground.setImageBitmap(backgroundLayerBitmap);else{expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
         if(expandedSubMode!=1||expandedLyricColumn==null)return;
         expandedLyricColumn.removeAllViews();expandedLyricViews.clear();
         if(lyrics.isEmpty()){TextView empty=label("暂无同步歌词\n导入同名 .lrc 文件或手动载入",13,MUTED,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(30),0,dp(30));expandedLyricColumn.addView(empty);return;}
@@ -2467,8 +2467,8 @@ public class MainActivity extends Activity {
 
     private void applyBackground(){
         if(backgroundImage==null)return;
-        if(backgroundUri==null){backgroundImage.setImageDrawable(null);backgroundImage.setBackgroundColor(BG);return;}
-        try{Bitmap src=decodeBackgroundUri(backgroundUri,1200,1800);if(src==null)throw new IOException("Image decode failed");Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundImage.setImageBitmap(blurred);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}    }
+        if(backgroundUri==null){backgroundLayerBitmap=null;backgroundImage.setImageDrawable(null);backgroundImage.setBackgroundColor(BG);if(expandedBackground!=null){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}return;}
+        try{Bitmap src=decodeBackgroundUri(backgroundUri,1200,1800);if(src==null)throw new IOException("Image decode failed");Bitmap small=Bitmap.createScaledBitmap(src,Math.max(1,src.getWidth()/2),Math.max(1,src.getHeight()/2),true);Bitmap blurred=boxBlur(small,Math.max(1,blurAmount/3));backgroundLayerBitmap=blurred;backgroundImage.setImageBitmap(backgroundLayerBitmap);if(expandedBackground!=null)expandedBackground.setImageBitmap(backgroundLayerBitmap);if(src!=small&&!src.isRecycled())src.recycle();if(small!=blurred&&!small.isRecycled())small.recycle();}catch(Exception e){Toast.makeText(this,"背景图片读取失败",Toast.LENGTH_SHORT).show();}    }
     private Bitmap boxBlur(Bitmap input,int radius){
         if(radius<=0)return input;
         int w=input.getWidth(),h=input.getHeight();int[] pix=new int[w*h];input.getPixels(pix,0,w,0,0,w,h);
@@ -2985,15 +2985,8 @@ public class MainActivity extends Activity {
                     gestureMorph.setImageBitmap(bmp);
                     gestureMorph.invalidate();
                 }
-                if(expandedBackground!=null){
-                    try{
-                        Bitmap small=Bitmap.createScaledBitmap(bmp,Math.max(1,bmp.getWidth()/8),Math.max(1,bmp.getHeight()/8),true);
-                        Bitmap blurred=boxBlur(small,Math.max(1,Math.min(8,blurAmount/2)));
-                        currentArtworkBackdrop=blurred;
-                        expandedBackground.setImageBitmap(blurred);
-                        if(small!=blurred&&!small.isRecycled())small.recycle();
-                    }catch(Throwable ignored){expandedBackground.setImageDrawable(null);expandedBackground.setBackgroundColor(BG);}
-                }
+                // The track artwork updates the cover and palette only. The lyric/player
+                // backdrop remains the user's independent background layer.
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
