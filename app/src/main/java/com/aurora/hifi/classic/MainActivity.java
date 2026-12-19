@@ -1005,7 +1005,10 @@ public class MainActivity extends Activity {
                 morphOverlayReady=false;morphPreparing=false;morphFinishPending=false;
                 morphPanelClipRect.setEmpty();morphPanelCorner=0f;
                 expandedPage.setClipBounds(null);expandedPage.invalidateOutline();
-                expandedPage.setAlpha(1f);expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
+                expandedPage.setAlpha(1f);expandedCover.setAlpha(1f);
+                // The home mini-player must stay hidden while the expanded player is open.
+                // Restoring it here stacked a second title/control bar over the real footer.
+                miniPlayerBar.setAlpha(destination>=1f?0f:1f);
                 if(destination>=1f){
                     expandedPage.setVisibility(View.VISIBLE);
                     morphProgress=1f;
