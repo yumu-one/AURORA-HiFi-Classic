@@ -1894,8 +1894,7 @@ public class MainActivity extends Activity {
     private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }    private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
         private Bitmap bitmap;
         private android.graphics.Rect sourceRect=new android.graphics.Rect();
-        private final float radius;
-        private final float blurRadius;
+        private float radius,blurRadius;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private android.graphics.RenderNode blurNode;
         private int drawableAlpha=255;
@@ -1904,9 +1903,11 @@ public class MainActivity extends Activity {
             radius=dp(radiusDp);
             blurRadius=dp(blurDp);
         }
-        void update(Bitmap shared,android.graphics.Rect src){
+        void update(Bitmap shared,android.graphics.Rect src,float radiusDp,float blurDp){
             bitmap=shared;
             sourceRect.set(src);
+            radius=dp(radiusDp);
+            blurRadius=dp(blurDp);
             invalidateSelf();
         }
         @Override public void draw(Canvas canvas){
@@ -2054,7 +2055,7 @@ public class MainActivity extends Activity {
                 glassDrawables.put(v,drawable);
                 v.setBackground(drawable);
             }
-            drawable.update(liveBackdrop,src);
+            drawable.update(liveBackdrop,src,radius,blurDp);
         }
     }
 
