@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     private float morphTouchDownY=0f, morphProgress=0f;
     private boolean morphTouchMoved=false, morphOpening=true, morphOverlayReady=false, morphPreparing=false;
     private MorphCoverView gestureMorph;
-    private android.graphics.RectF morphFromBounds, morphToBounds;
+    private android.graphics.RectF morphFromBounds, morphToBounds, morphPanelFrom, morphPanelTo;
     private android.animation.ValueAnimator artworkZoomAnimator;
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll, playerScroll;
@@ -304,7 +304,9 @@ public class MainActivity extends Activity {
         miniPlayerBar=new LinearLayout(this);LinearLayout mini=miniPlayerBar;mini.setGravity(Gravity.CENTER_VERTICAL);mini.setPadding(dp(9),dp(8),dp(8),dp(8));mini.setBackground(glassPanel());
         if(Build.VERSION.SDK_INT>=21)mini.setElevation(dp(8));
         miniCoverFrame=new FrameLayout(this);
-        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(11),0,0));
+        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(shape(PANEL2,dp(999),0,0));
+        cover.setClipToOutline(true);
+        cover.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setOval(0,0,view.getWidth(),view.getHeight());}});
         miniCoverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         miniHiResBadge=createHiResBadge(false);
         FrameLayout.LayoutParams miniBadgeLp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT);
@@ -684,13 +686,16 @@ public class MainActivity extends Activity {
                 if(opening){miniPlayerBar.getLocationOnScreen(a);expandedArtworkFrame.getLocationOnScreen(b);}
                 else{expandedArtworkFrame.getLocationOnScreen(a);miniPlayerBar.getLocationOnScreen(b);}
                 float ax=a[0]-rp[0],ay=a[1]-rp[1],bx=b[0]-rp[0],by=b[1]-rp[1];
-                float startSize=Math.max(dp(1),Math.min(miniPlayerBar.getHeight(),miniPlayerBar.getWidth()/3f));
-                morphFromBounds=opening
-                    ?new android.graphics.RectF(ax+miniPlayerBar.getWidth()/2f-startSize/2f,ay+miniPlayerBar.getHeight()/2f-startSize/2f,ax+miniPlayerBar.getWidth()/2f+startSize/2f,ay+miniPlayerBar.getHeight()/2f+startSize/2f)
-                    :new android.graphics.RectF(ax,ay,ax+expandedArtworkFrame.getWidth(),ay+expandedArtworkFrame.getHeight());
-                morphToBounds=opening
-                    ?new android.graphics.RectF(bx,by,bx+expandedArtworkFrame.getWidth(),by+expandedArtworkFrame.getHeight())
-                    :new android.graphics.RectF(bx+miniPlayerBar.getWidth()/2f-startSize/2f,by+miniPlayerBar.getHeight()/2f-startSize/2f,bx+miniPlayerBar.getWidth()/2f+startSize/2f,by+miniPlayerBar.getHeight()/2f+startSize/2f);
+                int[] cp=new int[2];cover.getLocationOnScreen(cp);
+                float cx=cp[0]-rp[0],cy=cp[1]-rp[1];
+                float cw=Math.max(dp(1),cover.getWidth()),ch=Math.max(dp(1),cover.getHeight());
+                android.graphics.RectF miniCoverBounds=new android.graphics.RectF(cx,cy,cx+cw,cy+ch);
+                android.graphics.RectF miniPanelBounds=new android.graphics.RectF(ax,ay,ax+miniPlayerBar.getWidth(),ay+miniPlayerBar.getHeight());
+                android.graphics.RectF fullBounds=new android.graphics.RectF(0,0,root.getWidth(),root.getHeight());
+                morphFromBounds=opening?miniCoverBounds:new android.graphics.RectF(bx,by,bx+expandedArtworkFrame.getWidth(),by+expandedArtworkFrame.getHeight());
+                morphToBounds=opening?new android.graphics.RectF(bx,by,bx+expandedArtworkFrame.getWidth(),by+expandedArtworkFrame.getHeight()):miniCoverBounds;
+                morphPanelFrom=opening?miniPanelBounds:fullBounds;
+                morphPanelTo=opening?fullBounds:miniPanelBounds;
                 gestureMorph=new MorphCoverView(MainActivity.this);
                 gestureMorph.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 gestureMorph.setImageDrawable(opening?cover.getDrawable():expandedCover.getDrawable());
@@ -719,15 +724,25 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)gestureMorph.getLayoutParams();
         lp.width=Math.max(1,Math.round(r.width()));lp.height=Math.max(1,Math.round(r.height()));
         lp.leftMargin=Math.round(r.left);lp.topMargin=Math.round(r.top);gestureMorph.setLayoutParams(lp);
-        float radius=dp(999)+(0f-dp(999))*p;gestureMorph.setCornerRadius(radius);
+        float corner;
+        if(p<0.18f){float q=p/0.18f;corner=dp(Math.max(8f,24f-16f*q));}
+        else{float q=(p-0.18f)/0.82f;corner=dp(Math.max(0f,8f*(1f-q)));}
+        gestureMorph.setCornerRadius(corner);
+        if(morphPanelFrom!=null&&morphPanelTo!=null){
+            float l=morphPanelFrom.left+(morphPanelTo.left-morphPanelFrom.left)*p;
+            float t=morphPanelFrom.top+(morphPanelTo.top-morphPanelFrom.top)*p;
+            float rr=morphPanelFrom.right+(morphPanelTo.right-morphPanelFrom.right)*p;
+            float bb=morphPanelFrom.bottom+(morphPanelTo.bottom-morphPanelFrom.bottom)*p;
+            expandedPage.setClipBounds(new android.graphics.Rect(Math.max(0,Math.round(l)),Math.max(0,Math.round(t)),Math.min(root.getWidth(),Math.round(rr)),Math.min(root.getHeight(),Math.round(bb))));
+        }
         if(morphOpening){
             miniPlayerBar.setAlpha(1f-p);
             expandedPage.setAlpha(1f);
-            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(backgroundUri==null?p:0f);
+            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(1f);
         }else{
             miniPlayerBar.setAlpha(p);
-            expandedPage.setAlpha(1f-p);
-            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(backgroundUri==null?1f-p:0f);
+            expandedPage.setAlpha(1f);
+            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(1f);
         }
     }
 
@@ -748,18 +763,18 @@ public class MainActivity extends Activity {
                 morphOverlayReady=false;morphPreparing=false;
                 if(target>=1f){
                     if(morphOpening){
-                        expandedCover.setAlpha(1f);expandedPage.setAlpha(1f);miniPlayerBar.setAlpha(1f);
+                        expandedCover.setAlpha(1f);expandedPage.setAlpha(1f);expandedPage.setClipBounds(null);miniPlayerBar.setAlpha(1f);
                     }else{
                         expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
-                        expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
+                        expandedPage.setClipBounds(null);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
                         applyArtworkZoom(0f);setImmersivePlayerWindow(false);
                     }
                 }else{
                     if(morphOpening){
-                        expandedCover.setAlpha(1f);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
+                        expandedCover.setAlpha(1f);expandedPage.setClipBounds(null);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
                         miniPlayerBar.setAlpha(1f);setImmersivePlayerWindow(false);
                     }else{
-                        expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);expandedPage.setAlpha(1f);
+                        expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);expandedPage.setClipBounds(null);expandedPage.setAlpha(1f);
                     }
                 }
                 playerTransition=false;morphProgress=0f;
