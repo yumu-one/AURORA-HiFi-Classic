@@ -333,7 +333,7 @@ public class MainActivity extends Activity {
         seek.setVisibility(View.GONE);
         time=label("0:00 / 0:00",9,MUTED,true);time.setVisibility(View.GONE);
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(7),dp(7),dp(7),dp(7));
-        glassNav=nav;nav.setBackground(glassSurface(18));
+        glassNav=nav;nav.setBackground(glassSurface(999));
         LinearLayout home=navItem("home",english?"Home":"首页",true);
         LinearLayout settingsTab=navItem("settings",english?"Settings":"设置",false);
         LinearLayout searchTab=navItem("search",english?"Search":"搜索",false);
@@ -373,7 +373,7 @@ public class MainActivity extends Activity {
                 :new int[]{0xB94D5660,0xB23E4650,0xB94D5660});
         // Full capsule silhouette: both left and right ends stay completely rounded.
         glass.setCornerRadius(dp(999));
-        int alpha=55+(Math.max(0,Math.min(100,glassTransparency))*175/100);
+        int alpha=230-(Math.max(0,Math.min(100,glassTransparency))*175/100);
         glass.setAlpha(Math.min(245,alpha));
         glass.setStroke(dp(1),light?0x66717C87:0x667F8A96);
         return glass;
@@ -1656,8 +1656,8 @@ public class MainActivity extends Activity {
     }
     private android.graphics.drawable.Drawable glassSurface(float radiusDp){
         int strength=Math.max(0,Math.min(100,glassStrength));
-        int alpha=105+(strength*110/100);
-        int edge=70+(strength*90/100);
+        int alpha=230-(glassTransparency*175/100);
+        int edge=70+(glassTransparency*90/100);
         int top=Color.argb(alpha,77,86,96),mid=Color.argb(Math.max(65,alpha-18),58,67,77);
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,mid,top});
         d.setCornerRadius(dp(radiusDp));
@@ -1673,11 +1673,11 @@ public class MainActivity extends Activity {
             Path path=new Path();path.addRoundRect(new RectF(b),radius,radius,Path.Direction.CW);
             int save=canvas.save();canvas.clipPath(path);
             if(bitmap!=null&&!bitmap.isRecycled()){
-                float dispersion=glassRefraction/55f;
+                float dispersion=(glassRefraction/100f)*3.2f;
                 paint.setAlpha(22);paint.setColorFilter(new android.graphics.PorterDuffColorFilter(0x66A9DFFF,android.graphics.PorterDuff.Mode.SRC_ATOP));
-                canvas.drawBitmap(bitmap,null,new Rect(b.left-dispersion,b.top,b.right-dispersion,b.bottom),paint);
+                canvas.drawBitmap(bitmap,null,new RectF(b.left-dispersion,b.top,b.right-dispersion,b.bottom),paint);
                 paint.setColorFilter(new android.graphics.PorterDuffColorFilter(0x55FFB8D2,android.graphics.PorterDuff.Mode.SRC_ATOP));
-                canvas.drawBitmap(bitmap,null,new Rect(b.left+dispersion,b.top,b.right+dispersion,b.bottom),paint);
+                canvas.drawBitmap(bitmap,null,new RectF(b.left+dispersion,b.top,b.right+dispersion,b.bottom),paint);
                 paint.setColorFilter(null);paint.setAlpha(255);canvas.drawBitmap(bitmap,null,b,paint);
             }
             paint.setShader(null);paint.setStyle(Paint.Style.FILL);
@@ -1718,7 +1718,7 @@ public class MainActivity extends Activity {
                 Bitmap crop=Bitmap.createBitmap(snapshot,l,t,rr-l,bb-t);
                 int strength=v==glassSettingsPanel?settingsGlassStrength:glassStrength;
                 Bitmap blurred=blurBackdrop(crop,Math.max(2f,strength*.22f));
-                float rad=v==miniPlayerBar?999f:(v==glassSource?18f:(v==glassSearch?24f:(v==glassNav?30f:22f)));
+                float rad=(v==miniPlayerBar||v==glassNav)?999f:(v==glassSource?18f:(v==glassSearch?24f:22f));
                 v.setBackground(new BackdropGlassDrawable(blurred,rad,strength));
             }
             snapshot.recycle();
@@ -1750,9 +1750,9 @@ public class MainActivity extends Activity {
         TextView transparencyValue=label("玻璃通透度："+glassTransparency+" / 100",13,TEXT,true);
         SeekBar transparencySlider=new SeekBar(this);transparencySlider.setMax(100);transparencySlider.setProgress(glassTransparency);
         transparencySlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean fromUser){transparencyValue.setText("玻璃通透度："+p+" / 100");}});
-        TextView refractionValue=label("折射强度："+glassRefraction+" / 100",13,TEXT,true);
+        TextView refractionValue=label(String.format(java.util.Locale.US,"折射率：%.2fx",1f+glassRefraction/100f),13,TEXT,true);
         SeekBar refractionSlider=new SeekBar(this);refractionSlider.setMax(100);refractionSlider.setProgress(glassRefraction);
-        refractionSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean fromUser){refractionValue.setText("折射强度："+p+" / 100");}});
+        refractionSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}public void onProgressChanged(SeekBar b,int p,boolean fromUser){refractionValue.setText(String.format(java.util.Locale.US,"折射率：%.2fx",1f+p/100f));}});
         TextView settingsValue=label("设置页面模糊："+settingsGlassStrength+" / 100",13,TEXT,true);
         settingsValue.setPadding(0,dp(14),0,0);
         TextView settingsNote=label("单独调整设置页面的高斯模糊，和其他模块互不影响。",11,MUTED,false);
@@ -1775,7 +1775,7 @@ public class MainActivity extends Activity {
             });
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
                 glassStrength=72;settingsGlassStrength=72;glassTransparency=68;glassRefraction=55;moduleSlider.setProgress(72);settingsSlider.setProgress(72);transparencySlider.setProgress(68);refractionSlider.setProgress(55);
-                moduleValue.setText("底栏 / 本地文件 / 搜索模糊：72 / 100");settingsValue.setText("设置页面模糊：72 / 100");
+                moduleValue.setText("底栏玻璃模糊：72 / 100");settingsValue.setText("设置页面模糊：72 / 100");
                 getPreferences(0).edit().putInt("glass_strength",72).putInt("settings_glass_strength",72).putInt("glass_transparency",68).putInt("glass_refraction",55).apply();applyGlassSettings();
             });
         });
