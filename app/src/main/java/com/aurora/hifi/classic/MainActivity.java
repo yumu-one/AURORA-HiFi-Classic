@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private float miniTouchDownY;
     private boolean artworkDragging=false, miniTouchDragging=false;
     private float morphTouchDownY=0f, morphProgress=0f;
+    private float morphDownProgress=0f;
     private boolean morphTouchMoved=false, morphOpening=true, morphOverlayReady=false, morphPreparing=false, morphFinishPending=false;
     private float morphPendingTarget=0f;
     private android.animation.ValueAnimator morphGestureAnimator;
@@ -661,7 +662,11 @@ public class MainActivity extends Activity {
             case android.view.MotionEvent.ACTION_DOWN:
                 morphTouchDownY=event.getRawY();
                 morphTouchMoved=false;
-                morphProgress=0f;
+                if(playerTransition){
+                    if(morphGestureAnimator!=null){android.animation.ValueAnimator active=morphGestureAnimator;morphGestureAnimator=null;active.cancel();}
+                    morphFinishPending=false;
+                }else morphProgress=0f;
+                morphDownProgress=morphProgress;
                 morphGestureTravel=morphTravelDistance();
                 if(morphVelocityTracker!=null)morphVelocityTracker.recycle();
                 morphVelocityTracker=android.view.VelocityTracker.obtain();
@@ -676,7 +681,8 @@ public class MainActivity extends Activity {
                 }
                 if(morphTouchMoved){
                     float travel=Math.max(dp(240),morphGestureTravel);
-                    morphProgress=Math.max(0f,Math.min(1f,(upward-dp(24))/Math.max(dp(1),travel-dp(24))));
+                    float dragDistance=morphDownProgress*travel+upward;
+                    morphProgress=Math.max(0f,Math.min(1f,(dragDistance-dp(24))/Math.max(dp(1),travel-dp(24))));
                     applyMorphGestureProgress();
                 }
                 return true;
@@ -710,7 +716,11 @@ public class MainActivity extends Activity {
             case android.view.MotionEvent.ACTION_DOWN:
                 morphTouchDownY=event.getRawY();
                 morphTouchMoved=false;
-                morphProgress=1f;
+                if(playerTransition){
+                    if(morphGestureAnimator!=null){android.animation.ValueAnimator active=morphGestureAnimator;morphGestureAnimator=null;active.cancel();}
+                    morphFinishPending=false;
+                }else morphProgress=1f;
+                morphDownProgress=morphProgress;
                 morphGestureTravel=morphTravelDistance();
                 if(morphVelocityTracker!=null)morphVelocityTracker.recycle();
                 morphVelocityTracker=android.view.VelocityTracker.obtain();
@@ -725,7 +735,8 @@ public class MainActivity extends Activity {
                 }
                 if(morphTouchMoved){
                     float travel=Math.max(dp(240),morphGestureTravel);
-                    float closeProgress=Math.max(0f,Math.min(1f,(downward-dp(24))/Math.max(dp(1),travel-dp(24))));
+                    float closeDistance=(1f-morphDownProgress)*travel+downward;
+                    float closeProgress=Math.max(0f,Math.min(1f,(closeDistance-dp(24))/Math.max(dp(1),travel-dp(24))));
                     morphProgress=1f-closeProgress;
                     applyMorphGestureProgress();
                 }
