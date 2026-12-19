@@ -685,7 +685,10 @@ public class MainActivity extends Activity {
         morphPreparing=true;morphOpening=opening;playerTransition=true;
         if(opening){
             setImmersivePlayerWindow(true);
-            expandedPage.setVisibility(View.VISIBLE);expandedPage.setAlpha(1f);
+            expandedPage.setVisibility(View.VISIBLE);
+            // Keep the destination surface hidden until its first morph clip is ready.
+            // Otherwise one frame exposes the full-screen player before the capsule reveal starts.
+            expandedPage.setAlpha(0f);
             expandedCover.setAlpha(0f);
             if(expandedFooter!=null){expandedFooter.animate().cancel();expandedFooter.setVisibility(View.VISIBLE);expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp)+Math.max(expandedFooter.getHeight(),dp(120))+dp(32));expandedFooter.setAlpha(0f);}
         }else{
