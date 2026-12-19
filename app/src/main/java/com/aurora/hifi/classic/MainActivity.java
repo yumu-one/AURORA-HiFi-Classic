@@ -753,9 +753,12 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)gestureMorph.getLayoutParams();
         lp.width=Math.max(1,Math.round(r.width()));lp.height=Math.max(1,Math.round(r.height()));
         lp.leftMargin=Math.round(r.left);lp.topMargin=Math.round(r.top);gestureMorph.setLayoutParams(lp);
+        // Use one canonical shape timeline for both directions. Closing is
+        // the exact reverse of opening, including the cover and panel corners.
+        float shapeProgress=morphOpening?p:1f-p;
         float corner;
-        if(p<0.18f){float q=p/0.18f;corner=dp(Math.max(8f,24f-16f*q));}
-        else{float q=(p-0.18f)/0.82f;corner=dp(Math.max(0f,8f*(1f-q)));}
+        if(shapeProgress<0.18f){float q=shapeProgress/0.18f;corner=dp(Math.max(8f,24f-16f*q));}
+        else{float q=(shapeProgress-0.18f)/0.82f;corner=dp(Math.max(0f,8f*(1f-q)));}
         gestureMorph.setCornerRadius(corner);
         if(morphPanelFrom!=null&&morphPanelTo!=null){
             float l=morphPanelFrom.left+(morphPanelTo.left-morphPanelFrom.left)*p;
@@ -765,7 +768,7 @@ public class MainActivity extends Activity {
             morphPanelClipRect.set(Math.max(0,l),Math.max(0,t),Math.min(root.getWidth(),rr),Math.min(root.getHeight(),bb));
             // The whole expanded surface is clipped to a continuously morphing round-rect.
             // This keeps the mini-player capsule corners visible instead of flashing to square.
-            morphPanelCorner=dp((Math.min(miniPlayerBar.getWidth(),miniPlayerBar.getHeight())*.5f)*(1f-p));
+            morphPanelCorner=dp((Math.min(miniPlayerBar.getWidth(),miniPlayerBar.getHeight())*.5f)*shapeProgress);
             expandedPage.setClipBounds(null);
             expandedPage.invalidateOutline();
             if(expandedFooter!=null){
