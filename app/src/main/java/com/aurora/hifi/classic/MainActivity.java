@@ -60,6 +60,10 @@ public class MainActivity extends Activity {
     private float artworkZoomProgress=0f, artworkTouchDownY;
     private float miniTouchDownY;
     private boolean artworkDragging=false, miniTouchDragging=false;
+    private float morphTouchDownY=0f, morphProgress=0f;
+    private boolean morphTouchMoved=false, morphOpening=true, morphOverlayReady=false, morphPreparing=false;
+    private MorphCoverView gestureMorph;
+    private android.graphics.RectF morphFromBounds, morphToBounds;
     private android.animation.ValueAnimator artworkZoomAnimator;
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll, playerScroll;
@@ -553,6 +557,7 @@ public class MainActivity extends Activity {
         expandedCover=new ArtworkFadeImageView();expandedCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artworkFrame.addView(expandedCover,new FrameLayout.LayoutParams(-1,-1));
         expandedCover.setOnTouchListener(null);
+        artworkFrame.setOnTouchListener((v,event)->handleArtworkPullTouch(event));
         expandedCover.setClickable(false);
         expandedCover.setFocusable(false);
         expandedHiResBadge=createHiResBadge(true);
@@ -607,43 +612,160 @@ public class MainActivity extends Activity {
     private boolean handleMiniPlayerTouch(android.view.MotionEvent event){
         switch(event.getActionMasked()){
             case android.view.MotionEvent.ACTION_DOWN:
-                miniTouchDownY=event.getRawY();miniTouchDragging=false;return true;
-            case android.view.MotionEvent.ACTION_MOVE:
-                if(miniTouchDownY-event.getRawY()>dp(12))miniTouchDragging=true;
-                return true;
-            case android.view.MotionEvent.ACTION_UP:{
-                float pull=miniTouchDownY-event.getRawY();
-                boolean open=miniTouchDragging&&pull>=dp(48);
-                miniTouchDragging=false;
-                if(open)expandPlayer();
-                else if(Math.abs(pull)<dp(12))expandPlayer();
+                morphTouchDownY=event.getRawY();morphTouchMoved=false;morphProgress=0f;return true;
+            case android.view.MotionEvent.ACTION_MOVE:{
+                float pull=morphTouchDownY-event.getRawY();
+                if(pull>dp(6)){
+                    morphTouchMoved=true;
+                    if(!morphOverlayReady&&!morphPreparing)prepareMorphGesture(true);
+                    morphProgress=Math.max(0f,Math.min(1f,pull/Math.max(dp(260),getResources().getDisplayMetrics().heightPixels*.56f)));
+                    applyMorphGestureProgress();
+                }
                 return true;
             }
+            case android.view.MotionEvent.ACTION_UP:{
+                float pull=morphTouchDownY-event.getRawY();
+                boolean dragged=morphTouchMoved&&pull>dp(6);
+                if(dragged)finishMorphGesture(morphProgress>=0.30f?1f:0f);
+                else expandPlayer();
+                morphTouchMoved=false;return true;
+            }
             case android.view.MotionEvent.ACTION_CANCEL:
-                miniTouchDragging=false;return true;
+                if(morphOverlayReady)finishMorphGesture(0f);
+                morphTouchMoved=false;return true;
         }
         return true;
     }
 
-    private boolean handleSongTitlePullTouch(android.view.MotionEvent event){
+    private boolean handleArtworkPullTouch(android.view.MotionEvent event){
         switch(event.getActionMasked()){
             case android.view.MotionEvent.ACTION_DOWN:
-                artworkTouchDownY=event.getRawY();artworkDragging=false;return true;
-            case android.view.MotionEvent.ACTION_MOVE:
-                if(event.getRawY()-artworkTouchDownY>dp(10))artworkDragging=true;
-                return true;
-            case android.view.MotionEvent.ACTION_UP:{
-                float pull=event.getRawY()-artworkTouchDownY;
-                boolean close=artworkDragging&&pull>=dp(56);
-                artworkDragging=false;
-                if(close)collapsePlayer();
+                morphTouchDownY=event.getRawY();morphTouchMoved=false;morphProgress=0f;return true;
+            case android.view.MotionEvent.ACTION_MOVE:{
+                float pull=event.getRawY()-morphTouchDownY;
+                if(pull>dp(6)){
+                    morphTouchMoved=true;
+                    if(!morphOverlayReady&&!morphPreparing)prepareMorphGesture(false);
+                    morphProgress=Math.max(0f,Math.min(1f,pull/Math.max(dp(260),getResources().getDisplayMetrics().heightPixels*.56f)));
+                    applyMorphGestureProgress();
+                }
                 return true;
             }
+            case android.view.MotionEvent.ACTION_UP:{
+                float pull=event.getRawY()-morphTouchDownY;
+                boolean dragged=morphTouchMoved&&pull>dp(6);
+                if(dragged)finishMorphGesture(morphProgress>=0.30f?1f:0f);
+                else collapsePlayer();
+                morphTouchMoved=false;return true;
+            }
             case android.view.MotionEvent.ACTION_CANCEL:
-                artworkDragging=false;return true;
+                if(morphOverlayReady)finishMorphGesture(0f);
+                morphTouchMoved=false;return true;
         }
         return true;
     }
+
+    private void prepareMorphGesture(boolean opening){
+        if(root==null||expandedPage==null||miniPlayerBar==null||expandedArtworkFrame==null)return;
+        morphPreparing=true;morphOpening=opening;playerTransition=true;
+        if(opening){
+            setImmersivePlayerWindow(true);
+            expandedPage.setVisibility(View.VISIBLE);expandedPage.setAlpha(1f);
+            expandedCover.setAlpha(0f);
+        }else{
+            expandedCover.setAlpha(0f);miniPlayerBar.setAlpha(0f);
+        }
+        root.post(()->{
+            try{
+                int[] rp=new int[2],a=new int[2],b=new int[2];root.getLocationOnScreen(rp);
+                if(opening){miniPlayerBar.getLocationOnScreen(a);expandedArtworkFrame.getLocationOnScreen(b);}
+                else{expandedArtworkFrame.getLocationOnScreen(a);miniPlayerBar.getLocationOnScreen(b);}
+                float ax=a[0]-rp[0],ay=a[1]-rp[1],bx=b[0]-rp[0],by=b[1]-rp[1];
+                float startSize=Math.max(dp(1),Math.min(miniPlayerBar.getHeight(),miniPlayerBar.getWidth()/3f));
+                morphFromBounds=opening
+                    ?new android.graphics.RectF(ax+miniPlayerBar.getWidth()/2f-startSize/2f,ay+miniPlayerBar.getHeight()/2f-startSize/2f,ax+miniPlayerBar.getWidth()/2f+startSize/2f,ay+miniPlayerBar.getHeight()/2f+startSize/2f)
+                    :new android.graphics.RectF(ax,ay,ax+expandedArtworkFrame.getWidth(),ay+expandedArtworkFrame.getHeight());
+                morphToBounds=opening
+                    ?new android.graphics.RectF(bx,by,bx+expandedArtworkFrame.getWidth(),by+expandedArtworkFrame.getHeight())
+                    :new android.graphics.RectF(bx+miniPlayerBar.getWidth()/2f-startSize/2f,by+miniPlayerBar.getHeight()/2f-startSize/2f,bx+miniPlayerBar.getWidth()/2f+startSize/2f,by+miniPlayerBar.getHeight()/2f+startSize/2f);
+                gestureMorph=new MorphCoverView(MainActivity.this);
+                gestureMorph.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                gestureMorph.setImageDrawable(opening?cover.getDrawable():expandedCover.getDrawable());
+                gestureMorph.setCornerRadius(dp(999));
+                android.graphics.RectF r=morphFromBounds;
+                FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,Math.round(r.width())),Math.max(1,Math.round(r.height())));
+                lp.leftMargin=Math.round(r.left);lp.topMargin=Math.round(r.top);
+                root.addView(gestureMorph,lp);
+                morphOverlayReady=true;morphPreparing=false;
+                if(currentTrackHiRes)animateHiResBadge(opening);
+                applyMorphGestureProgress();
+            }catch(Throwable error){
+                morphPreparing=false;finishMorphGesture(0f);
+            }
+        });
+    }
+
+    private void applyMorphGestureProgress(){
+        if(!morphOverlayReady||gestureMorph==null||morphFromBounds==null||morphToBounds==null)return;
+        float p=Math.max(0f,Math.min(1f,morphProgress));
+        android.graphics.RectF r=new android.graphics.RectF(
+            morphFromBounds.left+(morphToBounds.left-morphFromBounds.left)*p,
+            morphFromBounds.top+(morphToBounds.top-morphFromBounds.top)*p,
+            morphFromBounds.right+(morphToBounds.right-morphFromBounds.right)*p,
+            morphFromBounds.bottom+(morphToBounds.bottom-morphFromBounds.bottom)*p);
+        FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)gestureMorph.getLayoutParams();
+        lp.width=Math.max(1,Math.round(r.width()));lp.height=Math.max(1,Math.round(r.height()));
+        lp.leftMargin=Math.round(r.left);lp.topMargin=Math.round(r.top);gestureMorph.setLayoutParams(lp);
+        float radius=dp(999)+(0f-dp(999))*p;gestureMorph.setCornerRadius(radius);
+        if(morphOpening){
+            miniPlayerBar.setAlpha(1f-p);
+            expandedPage.setAlpha(1f);
+            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(backgroundUri==null?p:0f);
+        }else{
+            miniPlayerBar.setAlpha(p);
+            expandedPage.setAlpha(1f-p);
+            if(expandedArtworkSurface!=null)expandedArtworkSurface.setAlpha(backgroundUri==null?1f-p:0f);
+        }
+    }
+
+    private void finishMorphGesture(float target){
+        if(!morphOverlayReady){
+            if(morphPreparing){root.postDelayed(()->finishMorphGesture(target),16);return;}
+            playerTransition=false;return;
+        }
+        if(artworkZoomAnimator!=null){artworkZoomAnimator.cancel();artworkZoomAnimator=null;}
+        float from=morphProgress;
+        android.animation.ValueAnimator animator=android.animation.ValueAnimator.ofFloat(from,target);
+        animator.setDuration(Math.max(90,(long)(360*Math.abs(target-from))));
+        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        animator.addUpdateListener(a->{morphProgress=(Float)a.getAnimatedValue();applyMorphGestureProgress();});
+        animator.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator animation){
+                if(gestureMorph!=null){root.removeView(gestureMorph);gestureMorph=null;}
+                morphOverlayReady=false;morphPreparing=false;
+                if(target>=1f){
+                    if(morphOpening){
+                        expandedCover.setAlpha(1f);expandedPage.setAlpha(1f);miniPlayerBar.setAlpha(1f);
+                    }else{
+                        expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
+                        expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
+                        applyArtworkZoom(0f);setImmersivePlayerWindow(false);
+                    }
+                }else{
+                    if(morphOpening){
+                        expandedCover.setAlpha(1f);expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
+                        miniPlayerBar.setAlpha(1f);setImmersivePlayerWindow(false);
+                    }else{
+                        expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);expandedPage.setAlpha(1f);
+                    }
+                }
+                playerTransition=false;morphProgress=0f;
+            }
+        });
+        animator.start();
+    }
+
+    private boolean handleSongTitlePullTouch(android.view.MotionEvent event){return false;}
     private void applyArtworkZoom(float progress){
         artworkZoomProgress=Math.max(0f,Math.min(1f,progress));
         // Keep the artwork in its original cropped display region during immersion.
@@ -914,91 +1036,13 @@ public class MainActivity extends Activity {
     }
     private void expandPlayer(){
         if(expandedPage==null||expandedPage.getVisibility()==View.VISIBLE||playerTransition)return;
-        playerTransition=true;
-        setImmersivePlayerWindow(true);
-        refreshExpandedLyrics();
-        expandedPage.setVisibility(View.VISIBLE);
-        expandedPage.setAlpha(1f);
-        miniPlayerBar.setAlpha(1f);
-        applyArtworkZoom(1f);
-        cover.post(()->{
-            try{
-                if(currentTrackHiRes)animateHiResBadge(true);
-                int[] barPos=new int[2],rootPos=new int[2],targetPos=new int[2];
-                miniPlayerBar.getLocationOnScreen(barPos);
-                root.getLocationOnScreen(rootPos);
-                expandedArtworkFrame.getLocationOnScreen(targetPos);
-                int startSize=Math.max(1,Math.min(miniPlayerBar.getHeight(),miniPlayerBar.getWidth()/3));
-                float sx=barPos[0]+miniPlayerBar.getWidth()/2f-rootPos[0]-startSize/2f;
-                float sy=barPos[1]+miniPlayerBar.getHeight()/2f-rootPos[1]-startSize/2f;
-                MorphCoverView morph=new MorphCoverView(this);
-                morph.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                morph.setImageDrawable(cover.getDrawable());
-                morph.setCornerRadius(dp(9));
-                FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(startSize,startSize);
-                lp.leftMargin=Math.round(sx);lp.topMargin=Math.round(sy);
-                root.addView(morph,lp);
-                expandedCover.setAlpha(0f);
-                miniPlayerBar.animate().alpha(0f).setDuration(360)
-                    .setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
-                expandedArtworkSurface.animate().alpha(backgroundUri==null?1f:0f).setDuration(520)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-                float ex=targetPos[0]-rootPos[0],ey=targetPos[1]-rootPos[1];
-                float ew=Math.max(1,expandedArtworkFrame.getWidth()),eh=Math.max(1,expandedArtworkFrame.getHeight());
-                animateMorphBounds(morph,sx,sy,startSize,startSize,ex,ey,ew,eh,dp(9),0f,()->{
-                    expandedCover.setAlpha(1f);
-                    root.removeView(morph);
-                    miniPlayerBar.setAlpha(1f);
-                    playerTransition=false;
-                });
-            }catch(Exception e){
-                expandedCover.setAlpha(1f);
-                miniPlayerBar.animate().alpha(1f).setDuration(260).start();
-                playerTransition=false;
-            }
-        });
+        morphProgress=0f;prepareMorphGesture(true);
+        root.postDelayed(()->finishMorphGesture(1f),24);
     }
     private void collapsePlayer(){
         if(expandedPage==null||expandedPage.getVisibility()!=View.VISIBLE||playerTransition)return;
-        playerTransition=true;
-        if(currentTrackHiRes)animateHiResBadge(false);
-        try{
-            int[] from=new int[2],barPos=new int[2],rootPos=new int[2];
-            expandedArtworkFrame.getLocationOnScreen(from);
-            miniPlayerBar.getLocationOnScreen(barPos);
-            root.getLocationOnScreen(rootPos);
-            int endSize=Math.max(1,Math.min(miniPlayerBar.getHeight(),miniPlayerBar.getWidth()/3));
-            float sx=from[0]-rootPos[0],sy=from[1]-rootPos[1];
-            float sw=Math.max(1,expandedArtworkFrame.getWidth()),sh=Math.max(1,expandedArtworkFrame.getHeight());
-            float ex=barPos[0]+miniPlayerBar.getWidth()/2f-rootPos[0]-endSize/2f;
-            float ey=barPos[1]+miniPlayerBar.getHeight()/2f-rootPos[1]-endSize/2f;
-            MorphCoverView moving=new MorphCoverView(this);
-            moving.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            moving.setImageDrawable(expandedCover.getDrawable());
-            moving.setCornerRadius(0f);
-            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.round(sw),Math.round(sh));
-            lp.leftMargin=Math.round(sx);lp.topMargin=Math.round(sy);
-            root.addView(moving,lp);
-            expandedCover.setAlpha(0f);
-            miniPlayerBar.setAlpha(0f);
-            expandedPage.animate().alpha(0f).setDuration(520)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator()).start();
-            animateMorphBounds(moving,sx,sy,sw,sh,ex,ey,endSize,endSize,0f,dp(9),()->{
-                root.removeView(moving);
-                expandedCover.setAlpha(1f);
-                miniPlayerBar.setAlpha(1f);
-                expandedPage.setVisibility(View.GONE);
-                expandedPage.setAlpha(1f);
-                applyArtworkZoom(0f);
-                setImmersivePlayerWindow(false);
-                playerTransition=false;
-            });
-        }catch(Exception e){
-            expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);
-            expandedPage.animate().alpha(0f).setDuration(300).withEndAction(()->{                expandedPage.setVisibility(View.GONE);expandedPage.setAlpha(1f);
-                applyArtworkZoom(0f);setImmersivePlayerWindow(false);playerTransition=false;
-            }).start();
-        }
+        morphProgress=0f;prepareMorphGesture(false);
+        root.postDelayed(()->finishMorphGesture(1f),24);
     }
     private void scheduleLyricImmersion(){
         if(expandedFooter==null)return;
@@ -2031,8 +2075,17 @@ public class MainActivity extends Activity {
 
     private final class MorphCoverView extends ImageView {
         private float cornerRadius;
-        MorphCoverView(android.content.Context context){super(context);setClipToOutline(true);setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),cornerRadius);}});}
+        private final Paint fadePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        MorphCoverView(android.content.Context context){super(context);setScaleType(ImageView.ScaleType.CENTER_CROP);setClipToOutline(true);setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),cornerRadius);}});}
         void setCornerRadius(float radius){cornerRadius=radius;if(Build.VERSION.SDK_INT>=21)invalidateOutline();}
+        @Override protected void onDraw(Canvas canvas){
+            int w=getWidth(),h=getHeight();if(w<=0||h<=0){super.onDraw(canvas);return;}
+            int save=canvas.saveLayer(0,0,w,h,null);super.onDraw(canvas);
+            fadePaint.setShader(new LinearGradient(0,h*.68f,0,h,0xFFFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));
+            fadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            canvas.drawRect(0,0,w,h,fadePaint);fadePaint.setXfermode(null);fadePaint.setShader(null);
+            canvas.restoreToCount(save);
+        }
     }
 
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(Color.WHITE);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
