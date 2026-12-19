@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
     private float glassSnapshotScale=1f;
     private boolean glassBackdropContinuous=false,glassBackdropScheduled=false,glassBackdropDirty=true;
     private long lastGlassCaptureNs=0L;
-    private android.graphics.RenderNode glassBackdropNode;
+    private Object glassBackdropNode;
     private int glassBackdropNodeWidth=0,glassBackdropNodeHeight=0;
     private final java.util.IdentityHashMap<View,BackdropGlassDrawable> glassDrawables=new java.util.IdentityHashMap<View,BackdropGlassDrawable>();
     private ListView list;
@@ -1206,9 +1206,14 @@ public class MainActivity extends Activity {
     private void setMarquee(TextView view){
         if(view==null)return;
         view.setSingleLine(true);
-        view.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
-        view.setMarqueeRepeatLimit(-1);
-        view.setSelected(true);
+        if(Build.VERSION.SDK_INT<=25){
+            view.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            view.setSelected(false);
+        }else{
+            view.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+            view.setMarqueeRepeatLimit(-1);
+            view.setSelected(true);
+        }
         view.setFocusable(false);
         view.setFocusableInTouchMode(false);
     }
@@ -1932,7 +1937,8 @@ public class MainActivity extends Activity {
         private android.graphics.Rect sourceRect=new android.graphics.Rect();
         private float radius,blurRadius;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        private android.graphics.RenderNode blurNode;
+        private Object blurNode;
+        private Object liveBackdropNode;
         private int drawableAlpha=255;
         private android.graphics.ColorFilter colorFilter;
         private int offsetX=0,offsetY=0,nodeWidth=0,nodeHeight=0;
@@ -1942,23 +1948,14 @@ public class MainActivity extends Activity {
             blurRadius=dp(blurDp);
         }
         void update(Bitmap shared,android.graphics.Rect src,float radiusDp,float blurDp){
-            bitmap=shared;sourceRect.set(src);gpuBackdrop=false;
+            bitmap=shared;sourceRect.set(src);gpuBackdrop=false;liveBackdropNode=null;
             radius=dp(radiusDp);blurRadius=dp(blurDp);invalidateSelf();
         }
-        void update(android.graphics.RenderNode shared,int x,int y,int width,int height,float radiusDp,float blurDp){
+        void updateLive(Object shared,int x,int y,int width,int height,float radiusDp,float blurDp){
             bitmap=null;sourceRect.setEmpty();offsetX=x;offsetY=y;
-            radius=dp(radiusDp);blurRadius=dp(blurDp);gpuBackdrop=shared!=null;
+            radius=dp(radiusDp);blurRadius=dp(blurDp);liveBackdropNode=shared;gpuBackdrop=shared!=null;
             if(shared!=null&&Build.VERSION.SDK_INT>=31){
-                if(blurNode==null)blurNode=new android.graphics.RenderNode("MORWEN-Glass-"+System.identityHashCode(this));
-                if(nodeWidth!=width||nodeHeight!=height){
-                    nodeWidth=width;nodeHeight=height;
-                    blurNode.setPosition(0,0,width,height);
-                }
-                android.graphics.RecordingCanvas recording=blurNode.beginRecording(width,height);
-                recording.drawRenderNode(shared);
-                blurNode.endRecording();
-                blurNode.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                    Math.max(1f,blurRadius),Math.max(1f,blurRadius),android.graphics.Shader.TileMode.CLAMP));
+                blurNode=Api31GlassBackdrop.updateBlurredNode(shared,blurNode,width,height,blurRadius);
             }
             invalidateSelf();
         }
@@ -1968,10 +1965,7 @@ public class MainActivity extends Activity {
             Path path=new Path();path.addRoundRect(new RectF(b),radius,radius,Path.Direction.CW);
             int save=canvas.save();canvas.clipPath(path);
             if(gpuBackdrop&&blurNode!=null&&Build.VERSION.SDK_INT>=31){
-                canvas.save();
-                canvas.translate(-offsetX,-offsetY);
-                canvas.drawRenderNode(blurNode);
-                canvas.restore();
+                Api31GlassBackdrop.draw(canvas,blurNode,offsetX,offsetY);
             }else if(bitmap!=null&&!bitmap.isRecycled()&&!sourceRect.isEmpty()){
                 paint.setAlpha(Math.min(255,drawableAlpha));
                 paint.setColorFilter(colorFilter);
@@ -2036,14 +2030,8 @@ public class MainActivity extends Activity {
         int[] rp=new int[2];root.getLocationOnScreen(rp);
         try{
             if(Build.VERSION.SDK_INT>=31){
-                if(glassBackdropNode==null||glassBackdropNodeWidth!=rootWidth||glassBackdropNodeHeight!=rootHeight){
-                    glassBackdropNode=new android.graphics.RenderNode("MORWEN-Live-Backdrop");
-                    glassBackdropNodeWidth=rootWidth;glassBackdropNodeHeight=rootHeight;
-                }
-                glassBackdropNode.setPosition(0,0,rootWidth,rootHeight);
-                android.graphics.RecordingCanvas recording=glassBackdropNode.beginRecording(rootWidth,rootHeight);
-                root.draw(recording);
-                glassBackdropNode.endRecording();
+                glassBackdropNode=Api31GlassBackdrop.capture(root,glassBackdropNode,rootWidth,rootHeight);
+                glassBackdropNodeWidth=rootWidth;glassBackdropNodeHeight=rootHeight;
             }else{
                 float scale=Math.min(1f,480f/Math.max(1,rootWidth));
                 int bw=Math.max(1,Math.round(rootWidth*scale));
@@ -2082,7 +2070,7 @@ public class MainActivity extends Activity {
             BackdropGlassDrawable drawable=glassDrawables.get(v);
             if(drawable==null){drawable=new BackdropGlassDrawable(radius,blurDp);glassDrawables.put(v,drawable);v.setBackground(drawable);}
             if(Build.VERSION.SDK_INT>=31){
-                drawable.update(glassBackdropNode,pos[0]-rp[0],pos[1]-rp[1],rootWidth,rootHeight,radius,blurDp);
+                drawable.updateLive(glassBackdropNode,pos[0]-rp[0],pos[1]-rp[1],rootWidth,rootHeight,radius,blurDp);
             }else{
                 drawable.update(glassBlurSnapshot,src,radius,blurDp);
             }
@@ -2485,9 +2473,9 @@ public class MainActivity extends Activity {
     private String baseName(String n){if(n==null)return "";int d=n.lastIndexOf('.');return (d>0?n.substring(0,d):n).toLowerCase(Locale.ROOT);}
     private void scanSelectedFolder(final Uri tree){scan();}
     private void scanAllSelectedFolders(final List<Uri> folders){status.setText("正在扫描 "+folders.size()+" 个音乐目录…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();folderLyrics.clear();audioFileNames.clear();for(Uri tree:folders){try{scanTree(tree,DocumentsContract.getTreeDocumentId(tree),out,0);}catch(Exception ignored){}}Set<String> seen=new HashSet<String>();List<Track> unique=new ArrayList<Track>();for(Track t:out)if(seen.add(t.uri))unique.add(t);Collections.sort(unique,(x,y)->x.title.compareToIgnoreCase(y.title));return unique;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("已索引 "+folders.size()+" 个目录 / "+tracks.size()+" 首曲目");}}.execute();}
-    private void scanTree(Uri tree,String parentId,List<Track> out,int depth){if(depth>12)return;Cursor c=null;try{Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);c=getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);if(c==null)return;while(c.moveToNext()){String doc=c.getString(0),name=c.getString(1),mime=c.getString(2);Uri child=DocumentsContract.buildDocumentUriUsingTree(tree,doc);if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){scanTree(tree,doc,out,depth+1);continue;}String lower=name==null?"":name.toLowerCase(Locale.ROOT);if(lower.endsWith(".lrc")){folderLyrics.put(baseName(name),child);continue;}if(!(mime!=null&&mime.startsWith("audio/"))&&!lower.matches(".*\\.(mp3|flac|wav|m4a|aac|ogg|opus|ape|aiff|wma)$"))continue;MediaMetadataRetriever mmr=new MediaMetadataRetriever();try{mmr.setDataSource(this,child);String title=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),artist=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),album=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),dur=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);out.add(new Track(child.toString().hashCode(),title==null?name:title,artist,album,dur==null?0:Long.parseLong(dur),child.toString()));audioFileNames.put(child.toString(),baseName(name));}catch(Exception ignored){}finally{try{mmr.release();}catch(Exception ignored){}}}}catch(Exception ignored){}finally{if(c!=null)c.close();}}
+    private void scanTree(Uri tree,String parentId,List<Track> out,int depth){if(depth>12)return;Cursor c=null;try{Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);c=getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);if(c==null)return;while(c.moveToNext()){String doc=c.getString(0),name=c.getString(1),mime=c.getString(2);Uri child=DocumentsContract.buildDocumentUriUsingTree(tree,doc);if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){scanTree(tree,doc,out,depth+1);continue;}String lower=name==null?"":name.toLowerCase(Locale.ROOT);if(lower.endsWith(".lrc")){folderLyrics.put(baseName(name),child);continue;}if(!(mime!=null&&mime.startsWith("audio/"))&&!lower.matches(".*\\.(mp3|flac|wav|m4a|aac|ogg|opus|ape|aiff|wma)$"))continue;MediaMetadataRetriever mmr=new MediaMetadataRetriever();try{mmr.setDataSource(this,child);String title=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),artist=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),album=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),dur=mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);out.add(new Track(child.toString().hashCode(),title,artist,album,dur==null?0:Long.parseLong(dur),child.toString(),name));audioFileNames.put(child.toString(),baseName(name));}catch(Exception ignored){}finally{try{mmr.release();}catch(Exception ignored){}}}}catch(Exception ignored){}finally{if(c!=null)c.close();}}
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==REQ_STORAGE){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)scan();else status.setText("未获得音乐读取权限，请在系统设置中允许访问音频文件");}}
-    private void scan(){if(!selectedTrees.isEmpty()){scanAllSelectedFolders(new ArrayList<Uri>(selectedTrees));return;}status.setText("正在扫描本地音频…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();Cursor c=null;try{Uri u=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.DURATION};c=getContentResolver().query(u,cols,MediaStore.Audio.Media.IS_MUSIC+" != 0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID));out.add(new Track(id,c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)),c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)),ContentUris.withAppendedId(u,id).toString()));}}catch(Exception ignored){}finally{if(c!=null)c.close();}return out;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("曲库已索引  /  "+tracks.size()+" 首曲目");}}.execute();}
+    private void scan(){if(!selectedTrees.isEmpty()){scanAllSelectedFolders(new ArrayList<Uri>(selectedTrees));return;}status.setText("正在扫描本地音频…");new AsyncTask<Void,Void,List<Track>>(){protected List<Track> doInBackground(Void...v){List<Track> out=new ArrayList<Track>();Cursor c=null;try{Uri u=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.DURATION,MediaStore.Audio.Media.DISPLAY_NAME};c=getContentResolver().query(u,cols,MediaStore.Audio.Media.IS_MUSIC+" != 0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");if(c!=null)while(c.moveToNext()){long id=c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID));String fileName=c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME));String itemUri=ContentUris.withAppendedId(u,id).toString();out.add(new Track(id,c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)),c.getString(c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)),c.getLong(c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)),itemUri,fileName));}}catch(Exception ignored){}finally{if(c!=null)c.close();}return out;}protected void onPostExecute(List<Track> out){tracks.clear();tracks.addAll(out);filter(search.getText().toString());status.setText("曲库已索引  /  "+tracks.size()+" 首曲目");}}.execute();}
     private String lyricPreferenceKey(Track track){return "manual_lrc_"+Integer.toHexString(track.uri.hashCode());}
     private void importLyrics(Uri uri){
         try{
