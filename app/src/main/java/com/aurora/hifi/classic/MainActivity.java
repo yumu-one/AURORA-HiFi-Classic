@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
     private EditText search;
     private View glassSource, glassSearch, glassNav;
     private Runnable glassRefreshTask;
-    private Bitmap glassSnapshot;
+    private Bitmap glassSnapshot,glassBlurSnapshot;
     private float glassSnapshotScale=1f;
     private boolean glassBackdropContinuous=false,glassBackdropScheduled=false,glassBackdropDirty=true;
     private long lastGlassCaptureNs=0L;
@@ -1991,6 +1991,8 @@ public class MainActivity extends Activity {
         int bh=Math.max(1,Math.round(root.getHeight()*scale));
         if(glassSnapshot==null||glassSnapshot.isRecycled()||glassSnapshot.getWidth()!=bw||glassSnapshot.getHeight()!=bh){
             if(glassSnapshot!=null&&!glassSnapshot.isRecycled())glassSnapshot.recycle();
+            if(glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled())glassBlurSnapshot.recycle();
+            glassBlurSnapshot=null;
             glassSnapshot=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);
         }
         glassSnapshotScale=scale;
@@ -2008,6 +2010,18 @@ public class MainActivity extends Activity {
         }
         int[] rp=new int[2];
         root.getLocationOnScreen(rp);
+        Bitmap liveBackdrop=glassSnapshot;
+        // Android 8–11 lack Paint RenderEffect; keep legacy devices on the existing
+        // RenderScript blur path while API 31+ blurs the live frame on the GPU at draw time.
+        if(Build.VERSION.SDK_INT<31){
+            try{
+                Bitmap fallback=glassSnapshot.copy(Bitmap.Config.ARGB_8888,false);
+                Bitmap blurred=blurBackdrop(fallback,Math.max(2f,glassStrength*.22f*scale));
+                if(glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled())glassBlurSnapshot.recycle();
+                glassBlurSnapshot=blurred;
+                liveBackdrop=glassBlurSnapshot;
+            }catch(Throwable ignored){liveBackdrop=glassSnapshot;}
+        }
         for(View v:targets){
             int[] pos=new int[2];
             v.getLocationOnScreen(pos);
@@ -2026,7 +2040,7 @@ public class MainActivity extends Activity {
                 glassDrawables.put(v,drawable);
                 v.setBackground(drawable);
             }
-            drawable.update(glassSnapshot,src);
+            drawable.update(liveBackdrop,src);
         }
     }
 
@@ -3089,5 +3103,17 @@ public class MainActivity extends Activity {
         if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}
         setPlaybackIcon(play,false);setPlaybackIcon(expandedPlay,false);
     }
-    @Override protected void onDestroy(){handler.removeCallbacks(ticker);closeUsbExclusiveWindow();release();clearMediaSession();super.onDestroy();}
+    @Override protected void onDestroy(){
+        handler.removeCallbacks(ticker);
+        closeUsbExclusiveWindow();
+        release();
+        clearMediaSession();
+        glassBackdropContinuous=false;
+        glassBackdropScheduled=false;
+        if(glassSnapshot!=null&&!glassSnapshot.isRecycled())glassSnapshot.recycle();
+        if(glassBlurSnapshot!=null&&!glassBlurSnapshot.isRecycled())glassBlurSnapshot.recycle();
+        glassSnapshot=null;glassBlurSnapshot=null;glassDrawables.clear();
+        if(morphVelocityTracker!=null){morphVelocityTracker.recycle();morphVelocityTracker=null;}
+        super.onDestroy();
+    }
 }
