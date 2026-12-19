@@ -889,6 +889,7 @@ public class MainActivity extends Activity {
         lp.topMargin=Math.round(art.top);
         gestureMorph.setLayoutParams(lp);
         gestureMorph.setCornerRadius(morphMiniCoverCorner*(1f-p));
+        gestureMorph.setFadeProgress(p);
 
         // The real pill snapshot hands its content to the expanding page without a blank frame.
         if(morphMiniSnapshot!=null)morphMiniSnapshot.setAlpha(1f-p);
@@ -2443,13 +2444,16 @@ public class MainActivity extends Activity {
         Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);out.setPixels(pix,0,w,0,0,w,h);return out;
     }
 
+    // Artwork handoff overlay adapted from Halcyon PlayerMorph.kt; fade is enabled only as the art reaches its hero size.
     private final class MorphCoverView extends ImageView {
-        private float cornerRadius;
+        private float cornerRadius,fadeProgress;
         private final Paint fadePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
         MorphCoverView(android.content.Context context){super(context);setScaleType(ImageView.ScaleType.CENTER_CROP);setClipToOutline(true);setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View view,android.graphics.Outline outline){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),cornerRadius);}});}
         void setCornerRadius(float radius){cornerRadius=radius;if(Build.VERSION.SDK_INT>=21)invalidateOutline();}
+        void setFadeProgress(float progress){fadeProgress=Math.max(0f,Math.min(1f,progress));invalidate();}
         @Override protected void onDraw(Canvas canvas){
             int w=getWidth(),h=getHeight();if(w<=0||h<=0){super.onDraw(canvas);return;}
+            if(fadeProgress<0.72f){super.onDraw(canvas);return;}
             int save=canvas.saveLayer(0,0,w,h,null);super.onDraw(canvas);
             fadePaint.setShader(new LinearGradient(0,h*.68f,0,h,0xFFFFFFFF,0x00FFFFFF,Shader.TileMode.CLAMP));
             fadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
