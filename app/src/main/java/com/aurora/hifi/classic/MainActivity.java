@@ -414,7 +414,7 @@ public class MainActivity extends Activity {
         glass.setCornerRadius(dp(999));
         int alpha=230-(Math.max(0,Math.min(100,glassTransparency))*175/100);
         glass.setAlpha(Math.min(245,alpha));
-        glass.setStroke(dp(1),light?0x66717C87:0x667F8A96);
+        // Borderless glass surface.
         return glass;
     }
 
@@ -649,6 +649,8 @@ public class MainActivity extends Activity {
         controls.setVisibility(View.GONE);
         actions.setVisibility(View.GONE);
         expandedContent.setPadding(0,0,0,dp(190));
+        expandedContent.setLayoutParams(new ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         expandedScroll.addView(expandedContent);
         expandedPage.addView(expandedScroll,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
@@ -827,6 +829,9 @@ public class MainActivity extends Activity {
                 int[] rp=new int[2],a=new int[2],b=new int[2],cp=new int[2];
                 root.getLocationOnScreen(rp);
                 miniPlayerBar.getLocationOnScreen(a);
+                // Measure the hero viewport from the top of its scroll content.
+                if(expandedScroll!=null)expandedScroll.scrollTo(0,0);
+                expandedContent.setMinimumWidth(root.getWidth());
                 expandedArtworkFrame.getLocationOnScreen(b);
                 cover.getLocationOnScreen(cp);
                 float ax=a[0]-rp[0],ay=a[1]-rp[1],bx=b[0]-rp[0],by=b[1]-rp[1];
@@ -1937,7 +1942,7 @@ public class MainActivity extends Activity {
         int top=Color.argb(alpha,77,86,96),mid=Color.argb(Math.max(65,alpha-18),58,67,77);
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,mid,top});
         d.setCornerRadius(dp(radiusDp));
-        d.setStroke(dp(1),Color.argb(edge,151,164,177));
+        // Borderless glass surface.
         return d;
     }
     private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }    /**
@@ -1975,10 +1980,7 @@ public class MainActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Color.argb(Math.min(210,20+glassTransparency*60/100),43,51,61));
             canvas.drawRoundRect(new RectF(b),radius,radius,paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(1));
-            paint.setColor(Color.argb(48+glassTransparency*72/100,170,184,198));
-            canvas.drawRoundRect(new RectF(b.left+dp(.5f),b.top+dp(.5f),b.right-dp(.5f),b.bottom-dp(.5f)),radius,radius,paint);
+            // No perimeter stroke on glass bars.
             paint.setStyle(Paint.Style.FILL);
             canvas.restoreToCount(save);
         }
@@ -2039,6 +2041,15 @@ public class MainActivity extends Activity {
         glassSnapshotScale=scale;
         ArrayList<Integer> visibility=new ArrayList<Integer>(targets.size());
         for(View v:targets){visibility.add(v.getVisibility());v.setVisibility(View.INVISIBLE);}
+        // Sample the home layer only; never let the immersive page or morph overlays
+        // contaminate the backdrop used by the home search/source/navigation bars.
+        View[] transientLayers={expandedPage,gestureMorph,morphMiniSnapshot};
+        int[] transientVisibility=new int[transientLayers.length];
+        for(int i=0;i<transientLayers.length;i++){
+            View layer=transientLayers[i];
+            transientVisibility[i]=layer==null?View.GONE:layer.getVisibility();
+            if(layer!=null)layer.setVisibility(View.INVISIBLE);
+        }
         try{
             Canvas captureCanvas=new Canvas(glassSnapshot);
             captureCanvas.drawColor(Color.TRANSPARENT,android.graphics.PorterDuff.Mode.CLEAR);
@@ -2048,6 +2059,9 @@ public class MainActivity extends Activity {
             return;
         }finally{
             for(int i=0;i<targets.size();i++)targets.get(i).setVisibility(visibility.get(i));
+            for(int i=0;i<transientLayers.length;i++){
+                if(transientLayers[i]!=null)transientLayers[i].setVisibility(transientVisibility[i]);
+            }
         }
 
         Bitmap blurInput=null;
