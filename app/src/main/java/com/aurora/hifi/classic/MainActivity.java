@@ -61,7 +61,9 @@ public class MainActivity extends Activity {
     private float miniTouchDownY;
     private boolean artworkDragging=false, miniTouchDragging=false;
     private float morphTouchDownY=0f, morphProgress=0f;
-    private boolean morphTouchMoved=false, morphOpening=true, morphOverlayReady=false, morphPreparing=false;
+    private boolean morphTouchMoved=false, morphOpening=true, morphOverlayReady=false, morphPreparing=false, morphFinishPending=false;
+    private float morphPendingTarget=0f;
+    private android.animation.ValueAnimator morphGestureAnimator;
     private MorphCoverView gestureMorph;
     private android.graphics.RectF morphFromBounds, morphToBounds, morphPanelFrom, morphPanelTo;
     private android.graphics.RectF morphPanelClipRect=new android.graphics.RectF();
@@ -731,8 +733,11 @@ public class MainActivity extends Activity {
                 morphOverlayReady=true;morphPreparing=false;
                 if(currentTrackHiRes)animateHiResBadge(opening);
                 applyMorphGestureProgress();
+                if(morphFinishPending){float target=morphPendingTarget;morphFinishPending=false;finishMorphGesture(target);}
             }catch(Throwable error){
-                morphPreparing=false;finishMorphGesture(0f);
+                morphPreparing=false;morphFinishPending=false;playerTransition=false;
+                if(morphOpening){expandedCover.setAlpha(1f);expandedPage.setAlpha(1f);expandedPage.setVisibility(View.GONE);miniPlayerBar.setAlpha(1f);setImmersivePlayerWindow(false);}
+                else{expandedCover.setAlpha(1f);miniPlayerBar.setAlpha(1f);expandedPage.setAlpha(1f);}
             }
         });
     }
@@ -784,17 +789,21 @@ public class MainActivity extends Activity {
 
     private void finishMorphGesture(float target){
         if(!morphOverlayReady){
-            if(morphPreparing){root.postDelayed(()->finishMorphGesture(target),16);return;}
+            if(morphPreparing){morphFinishPending=true;morphPendingTarget=target;return;}
             playerTransition=false;return;
         }
+        if(morphGestureAnimator!=null){android.animation.ValueAnimator old=morphGestureAnimator;morphGestureAnimator=null;old.cancel();}
         if(artworkZoomAnimator!=null){artworkZoomAnimator.cancel();artworkZoomAnimator=null;}
         float from=morphProgress;
         android.animation.ValueAnimator animator=android.animation.ValueAnimator.ofFloat(from,target);
         animator.setDuration(Math.max(90,(long)(360*Math.abs(target-from))));
         animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
         animator.addUpdateListener(a->{morphProgress=(Float)a.getAnimatedValue();applyMorphGestureProgress();});
+        morphGestureAnimator=animator;
         animator.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator animation){
+                if(morphGestureAnimator!=animation)return;
+                morphGestureAnimator=null;
                 if(gestureMorph!=null){root.removeView(gestureMorph);gestureMorph=null;}
                 morphOverlayReady=false;morphPreparing=false;
                 if(target>=1f){
