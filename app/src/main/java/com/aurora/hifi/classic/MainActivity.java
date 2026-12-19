@@ -1932,7 +1932,7 @@ public class MainActivity extends Activity {
     }
     private void applyGlassSettings(){ if(glassSettingsPanel!=null)glassSettingsPanel.setBackground(glassPanel(settingsGlassStrength)); refreshGlassBackdrops(); }    /**
      * Bitmap-backed glass surface. The backdrop is captured independently from the
-     * target views, so it cannot form a cyclic RenderNode reference in HWUI.
+     * target views, preventing recursive backdrop capture in the hardware renderer.
      */
     private final class BackdropGlassDrawable extends android.graphics.drawable.Drawable{
         private Bitmap bitmap;
