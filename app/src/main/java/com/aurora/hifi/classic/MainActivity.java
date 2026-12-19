@@ -263,7 +263,7 @@ public class MainActivity extends Activity {
                 if(!moving)requestGlassBackdropRefresh();
             }
             public void onScroll(android.widget.AbsListView view,int firstVisibleItem,int visibleItemCount,int totalItemCount){
-                if(view.getScrollState()!=android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)requestGlassBackdropRefresh();
+                if(glassBackdropContinuous)requestGlassBackdropRefresh();
             }
         });
         list.setOnItemClickListener((a,v,p,id)->startLibraryQueue(tracks.indexOf(adapter.getItemTrack(p))));
@@ -757,7 +757,8 @@ public class MainActivity extends Activity {
         if(opening){
             setImmersivePlayerWindow(true);
             expandedPage.setVisibility(View.VISIBLE);
-            expandedPage.setAlpha(1f);
+            // Keep the page transparent until the canonical capsule clip and mini-pill snapshot are ready.
+            expandedPage.setAlpha(0f);
             expandedCover.setAlpha(0f);
             if(expandedFooter!=null){
                 expandedFooter.animate().cancel();
@@ -833,6 +834,7 @@ public class MainActivity extends Activity {
                 lp.leftMargin=Math.round(r.left);lp.topMargin=Math.round(r.top);
                 root.addView(gestureMorph,lp);
                 morphOverlayReady=true;morphPreparing=false;
+                expandedPage.setAlpha(1f);
                 miniPlayerBar.setAlpha(0f);
                 if(currentTrackHiRes)animateHiResBadge(opening);
                 applyMorphGestureProgress();
@@ -1281,7 +1283,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed(){
         if(usbExclusivePage!=null){closeUsbExclusiveWindow();return;}
         if(settingsOpen){closeSettingsPage();return;}
-        if(playerTransition&&morphOverlayReady){
+        if(playerTransition){
             finishMorphGesture(morphProgress>=0.5f?0f:1f);
             return;
         }
