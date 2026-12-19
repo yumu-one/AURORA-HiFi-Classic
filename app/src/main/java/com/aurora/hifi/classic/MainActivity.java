@@ -630,9 +630,13 @@ public class MainActivity extends Activity {
                 morphTouchDownY=event.getRawY();morphTouchMoved=false;morphProgress=0f;return true;
             case android.view.MotionEvent.ACTION_MOVE:{
                 float pull=morphTouchDownY-event.getRawY();
-                if(pull>dp(6)){
+                if(pull>dp(6)&&!morphTouchMoved){
                     morphTouchMoved=true;
                     if(!morphOverlayReady&&!morphPreparing)prepareMorphGesture(true);
+                }
+                // Keep tracking after the direction reverses. A downward pull must
+                // continuously rewind an in-progress opening morph instead of freezing it.
+                if(morphTouchMoved){
                     morphProgress=Math.max(0f,Math.min(1f,pull/Math.max(dp(260),getResources().getDisplayMetrics().heightPixels*.56f)));
                     applyMorphGestureProgress();
                 }
@@ -658,9 +662,12 @@ public class MainActivity extends Activity {
                 morphTouchDownY=event.getRawY();morphTouchMoved=false;morphProgress=0f;return true;
             case android.view.MotionEvent.ACTION_MOVE:{
                 float pull=event.getRawY()-morphTouchDownY;
-                if(pull>dp(6)){
+                if(pull>dp(6)&&!morphTouchMoved){
                     morphTouchMoved=true;
                     if(!morphOverlayReady&&!morphPreparing)prepareMorphGesture(false);
+                }
+                // Reversing the downward gesture now rewinds the collapse continuously.
+                if(morphTouchMoved){
                     morphProgress=Math.max(0f,Math.min(1f,pull/Math.max(dp(260),getResources().getDisplayMetrics().heightPixels*.56f)));
                     applyMorphGestureProgress();
                 }
