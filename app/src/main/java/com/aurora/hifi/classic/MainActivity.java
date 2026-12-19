@@ -2645,6 +2645,13 @@ public class MainActivity extends Activity {
                 applyArtworkPalette(bmp);
                 if(cover!=null)cover.setImageBitmap(bmp);
                 if(expandedCover!=null)expandedCover.setImageBitmap(bmp);
+                // Artwork decoding is asynchronous. If the player morph started
+                // before the bitmap arrived, refresh its snapshot now instead of
+                // leaving the rounded transition layer as an empty tinted panel.
+                if(gestureMorph!=null){
+                    gestureMorph.setImageBitmap(bmp);
+                    gestureMorph.invalidate();
+                }
                 if(expandedBackground!=null){
                     try{
                         Bitmap small=Bitmap.createScaledBitmap(bmp,Math.max(1,bmp.getWidth()/8),Math.max(1,bmp.getHeight()/8),true);
