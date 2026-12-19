@@ -643,14 +643,16 @@ public class MainActivity extends Activity {
                 return true;
             }
             case android.view.MotionEvent.ACTION_UP:{
-                float pull=morphTouchDownY-event.getRawY();
-                boolean dragged=morphTouchMoved&&pull>dp(6);
-                if(dragged)finishMorphGesture(morphProgress>=0.30f?1f:0f);
+                // Once a drag has started, decide from the current morph progress,
+                // not the final finger direction. The finger may have crossed the
+                // starting point while reversing; treating that as a tap can leave
+                // the in-flight transition in a half-prepared state.
+                if(morphTouchMoved)finishMorphGesture(morphProgress>=0.30f?1f:0f);
                 else expandPlayer();
                 morphTouchMoved=false;return true;
             }
             case android.view.MotionEvent.ACTION_CANCEL:
-                if(morphOverlayReady)finishMorphGesture(0f);
+                if(morphTouchMoved||morphPreparing)finishMorphGesture(0f);
                 morphTouchMoved=false;return true;
         }
         return true;
@@ -674,14 +676,14 @@ public class MainActivity extends Activity {
                 return true;
             }
             case android.view.MotionEvent.ACTION_UP:{
-                float pull=event.getRawY()-morphTouchDownY;
-                boolean dragged=morphTouchMoved&&pull>dp(6);
-                if(dragged)finishMorphGesture(morphProgress>=0.30f?1f:0f);
+                // A reversed drag is still the same morph gesture even if the
+                // finger ends above its original threshold.
+                if(morphTouchMoved)finishMorphGesture(morphProgress>=0.30f?1f:0f);
                 else collapsePlayer();
                 morphTouchMoved=false;return true;
             }
             case android.view.MotionEvent.ACTION_CANCEL:
-                if(morphOverlayReady)finishMorphGesture(0f);
+                if(morphTouchMoved||morphPreparing)finishMorphGesture(0f);
                 morphTouchMoved=false;return true;
         }
         return true;
