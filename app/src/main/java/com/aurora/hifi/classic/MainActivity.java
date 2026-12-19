@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
     private boolean morphTouchMoved=false, morphOpening=true, morphOverlayReady=false, morphPreparing=false;
     private MorphCoverView gestureMorph;
     private android.graphics.RectF morphFromBounds, morphToBounds, morphPanelFrom, morphPanelTo;
+    private android.graphics.RectF morphPanelClipRect=new android.graphics.RectF();
+    private float morphPanelCorner=0f;
     private android.animation.ValueAnimator artworkZoomAnimator;
     private LinearLayout expandedLyricColumn;
     private ScrollView lyricScroll, playerScroll;
@@ -538,6 +540,14 @@ public class MainActivity extends Activity {
     private void buildExpandedPlayer(){
         artworkZoomProgress=0f;
         expandedPage=new FrameLayout(this);expandedPage.setVisibility(View.GONE);expandedPage.setBackgroundColor(BG);
+        expandedPage.setClipToOutline(true);
+        expandedPage.setOutlineProvider(new android.view.ViewOutlineProvider(){
+            @Override public void getOutline(View view,android.graphics.Outline outline){
+                android.graphics.RectF r=morphPanelClipRect;
+                if(r==null||r.isEmpty()){outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),0f);return;}
+                outline.setRoundRect(Math.max(0,Math.round(r.left)),Math.max(0,Math.round(r.top)),Math.min(view.getWidth(),Math.round(r.right)),Math.min(view.getHeight(),Math.round(r.bottom)),Math.max(0f,morphPanelCorner));
+            }
+        });
         expandedBackground=new ImageView(this);expandedBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);expandedPage.addView(expandedBackground,new FrameLayout.LayoutParams(-1,-1));
         View dim=new View(this);dim.setBackgroundColor(0x18313B54);expandedPage.addView(dim,new FrameLayout.LayoutParams(-1,-1));
         expandedBackdropTint=new View(this);
@@ -677,8 +687,10 @@ public class MainActivity extends Activity {
             setImmersivePlayerWindow(true);
             expandedPage.setVisibility(View.VISIBLE);expandedPage.setAlpha(1f);
             expandedCover.setAlpha(0f);
+            if(expandedFooter!=null){expandedFooter.animate().cancel();expandedFooter.setVisibility(View.VISIBLE);expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp)+Math.max(expandedFooter.getHeight(),dp(120))+dp(32));expandedFooter.setAlpha(0f);}
         }else{
             expandedCover.setAlpha(0f);miniPlayerBar.setAlpha(0f);
+            if(expandedFooter!=null){expandedFooter.animate().cancel();expandedFooter.setVisibility(View.VISIBLE);expandedFooter.setTranslationY(dp(immersiveFooterOffsetDp));expandedFooter.setAlpha(1f);}
         }
         root.post(()->{
             try{
@@ -733,7 +745,19 @@ public class MainActivity extends Activity {
             float t=morphPanelFrom.top+(morphPanelTo.top-morphPanelFrom.top)*p;
             float rr=morphPanelFrom.right+(morphPanelTo.right-morphPanelFrom.right)*p;
             float bb=morphPanelFrom.bottom+(morphPanelTo.bottom-morphPanelFrom.bottom)*p;
-            expandedPage.setClipBounds(new android.graphics.Rect(Math.max(0,Math.round(l)),Math.max(0,Math.round(t)),Math.min(root.getWidth(),Math.round(rr)),Math.min(root.getHeight(),Math.round(bb))));
+            morphPanelClipRect.set(Math.max(0,l),Math.max(0,t),Math.min(root.getWidth(),rr),Math.min(root.getHeight(),bb));
+            // The whole expanded surface is clipped to a continuously morphing round-rect.
+            // This keeps the mini-player capsule corners visible instead of flashing to square.
+            morphPanelCorner=dp((Math.min(miniPlayerBar.getWidth(),miniPlayerBar.getHeight())*.5f)*(1f-p));
+            expandedPage.setClipBounds(null);
+            expandedPage.invalidateOutline();
+            if(expandedFooter!=null){
+                float base=dp(immersiveFooterOffsetDp);
+                float offscreen=Math.max(expandedFooter.getHeight(),dp(120))+dp(32);
+                float hidden=base+offscreen;
+                expandedFooter.setTranslationY(morphOpening?hidden+(base-hidden)*p:base+(hidden-base)*p);
+                expandedFooter.setAlpha(morphOpening?p:1f-p);
+            }
         }
         if(morphOpening){
             miniPlayerBar.setAlpha(1f-p);
