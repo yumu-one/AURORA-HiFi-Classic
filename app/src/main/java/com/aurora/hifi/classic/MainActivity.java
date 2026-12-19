@@ -650,7 +650,7 @@ public class MainActivity extends Activity {
         actions.setVisibility(View.GONE);
         expandedContent.setPadding(0,0,0,dp(190));
         expandedContent.setLayoutParams(new ScrollView.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
         expandedScroll.addView(expandedContent);
         expandedPage.addView(expandedScroll,new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams footerLp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
