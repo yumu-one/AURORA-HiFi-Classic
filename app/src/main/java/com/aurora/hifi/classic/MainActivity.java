@@ -272,22 +272,32 @@ public class MainActivity extends Activity {
         startTicker();
     }
 
+    /**
+     * Request the panel's 120 Hz mode for the entire MORWEN activity.
+     * Android may ignore the request when the panel, power policy or system
+     * display settings do not allow 120 Hz.
+     */
     private void prefer120HzDisplayMode(){
-        if(Build.VERSION.SDK_INT<23)return;
         try{
-            android.view.Display display=getWindowManager().getDefaultDisplay();
-            android.view.Display.Mode[] modes=display.getSupportedModes();
-            android.view.Display.Mode best=null;
-            float bestRate=0f;
-            for(android.view.Display.Mode mode:modes){
-                float rate=mode.getRefreshRate();
-                if(rate>=119f&&rate<=121f&&rate>bestRate){best=mode;bestRate=rate;}
-            }
-            if(best==null)return;
             android.view.WindowManager.LayoutParams params=getWindow().getAttributes();
-            params.preferredDisplayModeId=best.getModeId();
+            params.preferredRefreshRate=120f;
+            if(Build.VERSION.SDK_INT>=23){
+                android.view.Display display=getWindowManager().getDefaultDisplay();
+                android.view.Display.Mode best=null;
+                float bestRate=0f;
+                for(android.view.Display.Mode mode:display.getSupportedModes()){
+                    float rate=mode.getRefreshRate();
+                    if(rate>=119f&&rate<=121f&&rate>bestRate){best=mode;bestRate=rate;}
+                }
+                if(best!=null)params.preferredDisplayModeId=best.getModeId();
+            }
             getWindow().setAttributes(params);
         }catch(Throwable ignored){}
+    }
+
+    @Override protected void onResume(){
+        super.onResume();
+        prefer120HzDisplayMode();
     }
 
     private void buildUi(){
@@ -1994,7 +2004,7 @@ public class MainActivity extends Activity {
         @Override public void doFrame(long frameTimeNanos){
             if(root==null){glassBackdropScheduled=false;return;}
             if(!glassBackdropContinuous&&!glassBackdropDirty){glassBackdropScheduled=false;return;}
-            if(glassBackdropDirty||frameTimeNanos-lastGlassCaptureNs>=33_000_000L){
+            if(glassBackdropDirty||frameTimeNanos-lastGlassCaptureNs>=8_333_333L){
                 captureGlassBackdropFrame();
                 lastGlassCaptureNs=frameTimeNanos;
                 glassBackdropDirty=false;
